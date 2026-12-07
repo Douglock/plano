@@ -63,25 +63,67 @@ const PLANO = {
   .menubar { height: 5%; display: flex; align-items: center; gap: 6px; padding: 0 2%; color: rgba(255,255,255,.85); font-size: clamp(8px, 1.2vw, 12px); }
   .menubar i { margin-left: auto; width: 1.3em; height: 1.3em; border-radius: 4px; background: rgba(255,255,255,.9); }
   .stage { position: absolute; inset: 9% 1.5% 3% 1.5%; }
-  .strip { position: absolute; left: 0; top: 18%; width: 10%; display: grid; gap: 9%; }
+  .strip { position: absolute; left: 0; top: 12%; width: 10%; display: grid; gap: 7%; }
+  .thumb.extra { opacity: 0; translate: -30px 0; transition: opacity .6s .35s, translate .6s .35s; background: #eef7f0; }
+  .thumb.extra.in { opacity: 1; translate: 0 0; }
   .thumb { aspect-ratio: 5 / 4; border-radius: 8px; background: rgba(255,255,255,.82); transform: perspective(400px) rotateY(24deg); transform-origin: left center; box-shadow: 0 8px 18px -8px rgba(0,0,0,.5); }
   .thumb:nth-child(2) { background: #e9e2ff; } .thumb:nth-child(3) { background: #fdf3d2; }
   .win { position: absolute; border-radius: 12px; background: var(--card); box-shadow: 0 16px 34px -18px rgba(0,0,0,.55); transition: all .9s cubic-bezier(.3,.8,.2,1); overflow: hidden; }
   .win::before { content: ""; position: absolute; left: 10px; top: 9px; width: 34px; height: 8px; border-radius: 99px; background: radial-gradient(circle, #c9c4d6 4px, transparent 4.5px) 0 0 / 13px 8px repeat-x; }
   .win b { position: absolute; left: 12px; bottom: 10px; font-size: clamp(9px, 1.3vw, 13px); font-weight: 600; color: var(--soft); }
-  .w1 { background: #fff; } .w2 { background: #f1ecff; } .w3 { background: #eef7f0; }
-  /* bagunça */
+  .w1 { background: #fff; } .w2 { background: #f1ecff; } .w3 { background: #eef7f0; } .w4 { background: #fff4e6; }
+  /* linhas de conteúdo falso dentro das janelas */
+  .win::after { content: ""; position: absolute; left: 12px; right: 18%; top: 30px; height: 40%; max-height: 90px;
+                background: repeating-linear-gradient(to bottom, rgba(91,84,112,.13) 0 6px, transparent 6px 15px); border-radius: 3px; }
+  .win.gone { opacity: 0; transform: scale(.86); }
+  .win.lift { box-shadow: 0 0 0 2px #b9a6ff, 0 22px 40px -18px rgba(0,0,0,.6); }
+  /* posições iniciais (bagunça); o roteiro em JS move as janelas */
   .desk .w1 { left: 22%; top: 12%; width: 46%; height: 52%; }
   .desk .w2 { left: 38%; top: 30%; width: 44%; height: 50%; }
   .desk .w3 { left: 52%; top: 8%;  width: 38%; height: 42%; }
-  /* organizado: principal à esquerda, sem cobrir a faixa */
-  .desk.tidy .w1 { left: 12.5%; top: 0; width: 52%; height: 100%; }
-  .desk.tidy .w2 { left: 65.6%; top: 0; width: 34.4%; height: 49%; }
-  .desk.tidy .w3 { left: 65.6%; top: 51%; width: 34.4%; height: 49%; }
-  .keys { position: absolute; left: 50%; bottom: 6%; transform: translateX(-50%); display: flex; gap: 6px; padding: 8px 12px; border-radius: 12px; background: rgba(29,24,48,.78); backdrop-filter: blur(8px); opacity: 0; transition: opacity .3s; }
-  .desk.press .keys { opacity: 1; }
+  .desk .w4 { left: 40%; top: 28%; width: 30%; height: 40%; }
+  .ghost { position: absolute; border: 2px dashed rgba(255,255,255,.9); border-radius: 12px; background: rgba(255,255,255,.14); opacity: 0; transition: all .45s cubic-bezier(.3,.8,.2,1); z-index: 15; pointer-events: none; }
+  .ghost.show { opacity: 1; }
+  .ghost { background: rgba(124,92,214,.62); border-color: #fff; box-shadow: 0 12px 30px -12px rgba(36,31,61,.6); }
+  .desk.previewing .win:not(.gone) { opacity: .45; filter: saturate(.6); }
+  .edge { position: absolute; left: 11.3%; top: -2%; bottom: -2%; border-left: 2px dashed rgba(255,255,255,.7); opacity: 0; transition: opacity .4s; z-index: 14; }
+  .chip { position: absolute; left: 0; top: 0; padding: 4px 10px; border-radius: 99px; background: rgba(29,24,48,.8); color: #fff; font-size: clamp(8px, 1.1vw, 12px); font-weight: 600; white-space: nowrap; opacity: 0; translate: 0 -6px; transition: opacity .4s, translate .4s; z-index: 22; }
+  .desk.strip-on .edge, .desk.strip-on .chip { opacity: 1; translate: 0 0; }
+  .keys { position: absolute; left: 50%; bottom: 6%; transform: translateX(-50%) translateY(8px); display: flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 12px; background: rgba(29,24,48,.82); backdrop-filter: blur(8px); opacity: 0; transition: opacity .3s, transform .3s; z-index: 25; color: #fff; font-size: clamp(10px, 1.3vw, 13px); font-weight: 600; white-space: nowrap; }
+  .keys.show { opacity: 1; transform: translateX(-50%); }
+  .keys .dot { width: 8px; height: 8px; border-radius: 50%; background: #7ee0a1; box-shadow: 0 0 0 4px rgba(126,224,161,.25); }
   kbd { font: 600 clamp(11px, 1.5vw, 15px) var(--sans); color: #fff; background: rgba(255,255,255,.16); border-radius: 7px; padding: 4px 9px; }
-  figcaption { text-align: center; font-size: 13px; color: var(--soft); margin-top: 14px; }
+  /* paleta do Plano dentro da ilustração */
+  .palette { position: absolute; left: 50%; top: 13%; width: min(48%, 400px); transform: translate(-50%, -10px) scale(.97); opacity: 0; transition: opacity .3s, transform .3s; z-index: 20;
+             background: rgba(29,24,48,.88); backdrop-filter: blur(14px); border-radius: 14px; padding: 8px; color: #fff; font-size: clamp(9px, 1.25vw, 13px); text-align: left; box-shadow: 0 30px 60px -20px rgba(0,0,0,.6); }
+  .palette.show { opacity: 1; transform: translate(-50%, 0); }
+  .palette .search { padding: .6em .8em; color: rgba(255,255,255,.5); border-bottom: 1px solid rgba(255,255,255,.12); margin-bottom: 6px; }
+  .palette .search.typed { color: #fff; }
+  .palette .search.typed::after { content: ""; display: inline-block; width: 1.5px; height: 1em; background: #fff; margin-left: 2px; vertical-align: -2px; animation: caret 1s steps(1) infinite; }
+  @keyframes caret { 50% { opacity: 0; } }
+  .palette .row { display: flex; justify-content: space-between; align-items: center; padding: .55em .8em; border-radius: 9px; color: rgba(255,255,255,.78); transition: background .25s; }
+  .palette .row.on { background: rgba(255,255,255,.16); color: #fff; }
+  .palette .row small { opacity: .6; }
+  .palette .row kbd { font-size: .9em; padding: 2px 6px; }
+  .palette .kg { display: inline-flex; gap: 3px; }
+  .lays { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 4px; }
+  .lay { text-align: center; font-size: .85em; color: rgba(255,255,255,.7); }
+  .lay .ico { aspect-ratio: 16 / 10; border-radius: 8px; background: rgba(255,255,255,.08); padding: 4px; display: grid; gap: 3px; outline: 2px solid transparent; transition: all .25s; margin-bottom: 4px; }
+  .lay.on .ico { outline-color: #b9a6ff; background: rgba(255,255,255,.18); }
+  .lay.on { color: #fff; }
+  .lay .ico i { background: rgba(255,255,255,.55); border-radius: 3px; }
+  .ico.cols { grid-template-columns: repeat(3, 1fr); }
+  .ico.main { grid-template-columns: 3fr 2fr; grid-template-rows: 1fr 1fr; } .ico.main i:first-child { grid-row: span 2; }
+  .ico.rows { grid-template-rows: repeat(3, 1fr); }
+  .ico.grid { grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; }
+  /* abas da demonstração */
+  .demo-tabs { display: flex; justify-content: center; gap: 8px; flex-wrap: wrap; margin-top: 20px; }
+  .demo-tabs button { position: relative; overflow: hidden; border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 8px 14px; font: 500 14px var(--sans); color: var(--soft); cursor: pointer; display: inline-flex; gap: 8px; align-items: center; transition: color .2s, border-color .2s; }
+  .demo-tabs button:hover { color: var(--ink); }
+  .demo-tabs button[aria-selected="true"] { color: var(--ink); border-color: var(--violet); }
+  .demo-tabs kbd { color: var(--violet-deep); background: #efe9ff; font-size: 12px; padding: 1px 6px; border-radius: 6px; }
+  .demo-tabs .bar { position: absolute; left: 0; bottom: 0; height: 2px; width: 0; background: var(--violet); }
+  figcaption { text-align: center; font-size: 15px; color: var(--soft); margin-top: 14px; min-height: 2.6em; }
   figure { margin: 0; }
 
   section { padding: 76px 0 0; }
@@ -164,17 +206,20 @@ const PLANO = {
         <div class="desk" id="desk" aria-hidden="true">
           <div class="menubar"><span> Finder</span><i></i></div>
           <div class="stage">
-            <div class="strip"><div class="thumb"></div><div class="thumb"></div><div class="thumb"></div></div>
-            <div class="win w1"><b>Notes</b></div>
-            <div class="win w2"><b>Browser</b></div>
-            <div class="win w3"><b>Chat</b></div>
+            <div class="strip"><div class="thumb"></div><div class="thumb"></div><div class="thumb"></div><div class="thumb extra" id="parked"></div></div>
+            <div class="edge"></div>
+            <div class="chip"><span lang="en">Stage Manager strip stays free</span><span lang="pt">Faixa do Organizador livre</span></div>
+            <div class="win w1" data-w="w1"><b>Notes</b></div>
+            <div class="win w2" data-w="w2"><b>Browser</b></div>
+            <div class="win w3" data-w="w3"><b>Chat</b></div>
+            <div class="win w4 gone" data-w="w4"><b>Mail</b></div>
+            <div class="ghost"></div><div class="ghost"></div><div class="ghost"></div>
+            <div class="palette" id="palette"></div>
           </div>
-          <div class="keys"><kbd>⌃</kbd><kbd>⌥</kbd><kbd>O</kbd></div>
+          <div class="keys" id="keys"></div>
         </div>
-        <figcaption>
-          <span lang="en">Illustration: ⌃⌥O arranges the desk and leaves the Stage Manager strip uncovered.</span>
-          <span lang="pt">Ilustração: ⌃⌥O organiza a mesa e deixa livre a faixa do Organizador de Palco.</span>
-        </figcaption>
+        <div class="demo-tabs" id="demoTabs" role="tablist"></div>
+        <figcaption id="demoCap" aria-live="polite"></figcaption>
       </figure>
     </div>
 
@@ -320,17 +365,105 @@ const PLANO = {
   document.getElementById("version").textContent = PLANO.version;
   if (PLANO.support) { const s = document.getElementById("support"); s.hidden = false; s.href = "mailto:" + PLANO.support; s.textContent = PLANO.support; }
 
-  // Ilustração: bagunça → atalho → organizado, em repetição.
+  // Demonstração: cinco cenas com as funções do Plano, em repetição; as abas escolhem a cena.
   const desk = document.getElementById("desk");
-  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    const step = () => {
-      desk.classList.add("press");
-      setTimeout(() => desk.classList.add("tidy"), 450);
-      setTimeout(() => desk.classList.remove("press"), 1300);
-      setTimeout(() => desk.classList.remove("tidy"), 4200);
-    };
-    setTimeout(step, 900); setInterval(step, 6200);
-  } else { desk.classList.add("tidy"); }
+  const W = {}; desk.querySelectorAll("[data-w]").forEach(el => W[el.dataset.w] = el);
+  const ghosts = [...desk.querySelectorAll(".ghost")];
+  const keysEl = document.getElementById("keys"), pal = document.getElementById("palette");
+  const parked = document.getElementById("parked"), cap = document.getElementById("demoCap"), tabsEl = document.getElementById("demoTabs");
+  const t = (en, pt) => `<span lang="en">${en}</span><span lang="pt">${pt}</span>`;
+
+  // Posições em % da área útil: [esquerda, topo, largura, altura]. A faixa ocupa os primeiros 11%.
+  const L = {
+    mess: { w1: [22,12,46,52], w2: [38,30,44,50], w3: [52,8,38,42], w4: null },
+    main: { w1: [12.5,0,52,100], w2: [65.6,0,34.4,49], w3: [65.6,51,34.4,49], w4: null },
+    pop:  { w1: [12.5,0,52,100], w2: [65.6,0,34.4,49], w3: [65.6,51,34.4,49], w4: [36,22,34,46] },
+    grid: { w1: [12.5,0,43,49], w2: [57,0,43,49], w3: [12.5,51,43,49], w4: [57,51,43,49] },
+    ws:   { w1: [12.5,0,43,100], w2: [57,0,43,100], w3: "park", w4: null },
+    cols: { w1: [12.5,0,28.5,100], w2: [42,0,28.5,100], w3: [71.5,0,28.5,100], w4: null },
+    rows: { w1: [12.5,0,87.5,32.5], w2: [12.5,33.75,87.5,32.5], w3: [12.5,67.5,87.5,32.5], w4: null },
+  };
+  const put = (el, [l, tp, w, h]) => Object.assign(el.style, { left: l + "%", top: tp + "%", width: w + "%", height: h + "%" });
+  function apply(name) {
+    const lay = L[name];
+    for (const k in W) {
+      const el = W[k], v = lay[k];
+      if (v === null) el.classList.add("gone");
+      else if (v === "park") { put(el, [1, 62, 8, 12]); el.classList.add("gone"); }
+      else {
+        if (el.classList.contains("gone")) { el.style.transition = "none"; put(el, v); el.offsetWidth; el.style.transition = ""; }
+        else put(el, v);
+        el.classList.remove("gone");
+      }
+    }
+    parked.classList.toggle("in", name === "ws");
+  }
+  const preview = name => (desk.classList.toggle("previewing", !!name), ghosts).forEach((g, i) => { const v = name && L[name]["w" + (i + 1)]; if (v) { put(g, v); g.classList.add("show"); } else g.classList.remove("show"); });
+  const keys = html => { if (html) keysEl.innerHTML = html; keysEl.classList.toggle("show", !!html); };
+  const kb = s => [...s].map(c => `<kbd>${c}</kbd>`).join("");
+  const strip = on => desk.classList.toggle("strip-on", on);
+  const lift = (k, on) => W[k].classList.toggle("lift", on);
+
+  const wsPalette = (typed, on) => `
+    <div class="search ${typed ? "typed" : ""}">${typed ? t("Writ", "Escr") : t("Type a workspace…", "Digite um espaço…")}</div>
+    <div class="row ${on === 0 ? "on" : ""}"><span>Design <small>· 3 ${t("windows", "janelas")}</small></span><span class="kg">${kb("⌃⌥1")}</span></div>
+    <div class="row ${on === 1 ? "on" : ""}"><span>${t("Writing", "Escrita")} <small>· Notes, Browser</small></span><span class="kg">${kb("⌃⌥2")}</span></div>
+    <div class="row ${on === 2 ? "on" : ""}"><span>${t("Research", "Pesquisa")} <small>· 4 ${t("windows", "janelas")}</small></span><span class="kg">${kb("⌃⌥3")}</span></div>`;
+  const layPalette = on => `<div class="search">${t("Layouts · hover to preview", "Layouts · passe o mouse para ver")}</div><div class="lays">` +
+    [["cols", t("Columns", "Colunas"), 3], ["main", t("Main left", "Principal"), 3], ["rows", t("Rows", "Linhas"), 3], ["grid", t("Grid", "Grade"), 4]]
+      .map(([c, n, k], i) => `<div class="lay ${on === i ? "on" : ""}"><div class="ico ${c}">${"<i></i>".repeat(k)}</div>${n}</div>`).join("") + "</div>";
+  const palette = html => { if (html) pal.innerHTML = html; pal.classList.toggle("show", !!html); };
+
+  const scenes = [
+    { tab: t("Arrange", "Organizar"), k: "⌃⌥O", dur: 5600,
+      cap: t("⌃⌥O lays out the visible windows and stops right before the Stage Manager strip.", "⌃⌥O distribui as janelas visíveis e para logo antes da faixa do Organizador de Palco."),
+      run: at => { apply("mess"); at(900, () => keys(kb("⌃⌥O"))); at(1300, () => { apply("main"); strip(true); }); at(2300, () => keys(null)); at(5000, () => strip(false)); } },
+    { tab: t("Auto tiling", "Mosaico automático"), k: "", dur: 6200,
+      cap: t("Automatic tiling: open or close a window and the grid adapts by itself.", "Mosaico automático: abra ou feche uma janela e a grade se ajusta sozinha."),
+      run: at => { apply("main"); keys(`<span class="dot"></span>${t("Automatic tiling on", "Mosaico automático ligado")}`);
+        at(900, () => apply("pop")); at(1900, () => apply("grid")); at(3900, () => apply("main")); at(5400, () => keys(null)); } },
+    { tab: t("Workspaces", "Espaços"), k: "⌃⌥P", dur: 6600,
+      cap: t("⌃⌥P lists your saved workspaces. Pick one and its windows return to their spots; the rest waits in the strip.", "⌃⌥P lista seus espaços salvos. Escolha um e as janelas voltam para o lugar; o resto espera na faixa."),
+      run: at => { apply("main"); at(600, () => { keys(kb("⌃⌥P")); palette(wsPalette(false, 0)); });
+        at(1500, () => palette(wsPalette(true, 1))); at(2600, () => { palette(null); keys(null); apply("ws"); strip(true); }); at(5900, () => strip(false)); } },
+    { tab: t("Layouts", "Layouts"), k: "", dur: 7000,
+      cap: t("Quick layouts: hover one to preview where each window goes, then apply it.", "Layouts rápidos: passe o mouse para ver onde cada janela fica e aplique."),
+      run: at => { apply("main"); at(700, () => palette(layPalette(-1)));
+        at(1400, () => { palette(layPalette(0)); preview("cols"); }); at(2700, () => { palette(layPalette(2)); preview("rows"); });
+        at(4000, () => { palette(null); preview(null); apply("rows"); }); } },
+    { tab: t("Undo", "Desfazer"), k: "⌘Z", dur: 5000,
+      cap: t("Changed your mind? ⌘Z puts every window back where it was.", "Mudou de ideia? ⌘Z devolve cada janela para onde estava."),
+      run: at => { apply("rows"); ["w1","w2","w3"].forEach(k => lift(k, false)); at(900, () => keys(kb("⌘Z"))); at(1300, () => apply("main")); at(2300, () => keys(null)); } },
+  ];
+
+  const reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  let timers = [], current = 0;
+  const btns = scenes.map((s, i) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.setAttribute("role", "tab");
+    b.innerHTML = `${s.tab}${s.k ? `<kbd>${s.k}</kbd>` : ""}<span class="bar"></span>`;
+    b.addEventListener("click", () => play(i));
+    tabsEl.appendChild(b); return b;
+  });
+  function play(i) {
+    timers.forEach(clearTimeout); timers = []; current = i;
+    const at = (ms, fn) => timers.push(setTimeout(fn, reduced ? 0 : ms));
+    keys(null); palette(null); preview(null); strip(false);
+    cap.innerHTML = scenes[i].cap;
+    btns.forEach((b, j) => {
+      b.setAttribute("aria-selected", j === i); const bar = b.querySelector(".bar");
+      bar.style.transition = "none"; bar.style.width = "0";
+      if (j === i && !reduced) { bar.offsetWidth; bar.style.transition = `width ${scenes[i].dur}ms linear`; bar.style.width = "100%"; }
+    });
+    scenes[i].run(at);
+    if (!reduced) timers.push(setTimeout(() => play((i + 1) % scenes.length), scenes[i].dur));
+  }
+  // Só anima quando a ilustração está na tela.
+  let started = false;
+  new IntersectionObserver(([e]) => {
+    if (e.isIntersecting && !started) { started = true; play(current); }
+    else if (!e.isIntersecting && started) { started = false; timers.forEach(clearTimeout); timers = []; }
+  }).observe(desk);
 </script>
 </body>
 </html>
