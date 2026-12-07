@@ -1,0 +1,336 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Plano — window layouts for Mac</title>
+<meta name="description" content="Plano arranges your Mac windows by itself and brings back whole workspaces with one shortcut. One-time purchase.">
+<meta property="og:title" content="Plano — window layouts for Mac">
+<meta property="og:description" content="Automatic tiling, saved workspaces and Stage Manager support. One-time purchase.">
+<meta property="og:image" content="https://douglock.github.io/plano/og.png">
+<meta property="og:url" content="https://douglock.github.io/plano/">
+<meta name="twitter:image" content="https://douglock.github.io/plano/og.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="icon.png">
+<script>
+/* ───────── Configuração de venda: edite só aqui ───────── */
+const PLANO = {
+  checkout: "https://buy.stripe.com/00wfZgab099R0oX3EB9Ve00",             // link de pagamento do Stripe (um só: o Stripe mostra dólar ou real conforme o país)
+  priceUSD: "$9",
+  priceBRL: "R$ 39",
+  version: "0.8.3",
+  refundDays: 0,            // dias de reembolso garantido (0 esconde a garantia)
+  support: ""               // e-mail de suporte (aparece no rodapé e nas perguntas quando preenchido)
+};
+</script>
+<style>
+  :root {
+    --ink: #1d1830; --soft: #5b5470; --line: #dcd4f0; --paper: #f6f3fc;
+    --card: #ffffff; --violet: #7c5cd6; --violet-deep: #4a3a86; --lilac: #cdbdf6; --night: #241f3d;
+    --radius: 18px;
+    --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Inter", "Segoe UI", sans-serif;
+    --display: "SF Pro Display", -apple-system, BlinkMacSystemFont, "Inter", sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body { margin: 0; font-family: var(--sans); color: var(--ink); background: var(--paper); line-height: 1.55; -webkit-font-smoothing: antialiased; }
+  a { color: inherit; }
+  .wrap { max-width: 1060px; margin: 0 auto; padding: 0 24px; }
+  [data-lang="pt"] [lang="en"], [data-lang="en"] [lang="pt"] { display: none !important; }
+
+  header { display: flex; align-items: center; justify-content: space-between; padding: 22px 0; }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 650; font-size: 18px; text-decoration: none; }
+  .brand img { width: 34px; height: 34px; }
+  .lang { display: flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; background: var(--card); }
+  .lang button { border: 0; background: none; padding: 6px 13px; font: inherit; font-size: 13px; color: var(--soft); cursor: pointer; }
+  .lang button[aria-pressed="true"] { background: var(--night); color: #fff; }
+
+  .hero { text-align: center; padding: 44px 0 30px; }
+  h1 { font-family: var(--display); font-size: clamp(38px, 6.4vw, 68px); line-height: 1.04; letter-spacing: -0.03em; margin: 0 auto 18px; max-width: 14ch; font-weight: 700; }
+  .lede { font-size: clamp(17px, 2.1vw, 20px); color: var(--soft); max-width: 46ch; margin: 0 auto 30px; }
+  .buy { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+  .btn { display: inline-flex; align-items: baseline; gap: 8px; padding: 14px 22px; border-radius: 14px; font-weight: 600; font-size: 16px; text-decoration: none; border: 1px solid transparent; transition: transform .15s ease, box-shadow .15s ease; }
+  .btn:hover { transform: translateY(-1px); }
+  .btn.primary { background: var(--night); color: #fff; box-shadow: 0 10px 26px -12px rgba(36,31,61,.7); }
+  .btn.ghost { background: var(--card); border-color: var(--line); color: var(--ink); }
+  .btn small { font-weight: 500; opacity: .7; font-size: 13px; }
+  .btn[aria-disabled="true"] { opacity: .55; pointer-events: none; }
+  .fine { font-size: 13px; color: var(--soft); margin-top: 14px; }
+
+  /* Ilustração: uma mesa do Mac com a faixa do Organizador de Palco e o mosaico */
+  .desk { margin: 46px auto 0; max-width: 900px; aspect-ratio: 16 / 10; border-radius: 22px; padding: 12px; position: relative;
+          background: linear-gradient(150deg, #3a2f66, #6a55b8 55%, #b7a4ee); box-shadow: 0 40px 80px -40px rgba(74,58,134,.75); overflow: hidden; }
+  .menubar { height: 5%; display: flex; align-items: center; gap: 6px; padding: 0 2%; color: rgba(255,255,255,.85); font-size: clamp(8px, 1.2vw, 12px); }
+  .menubar i { margin-left: auto; width: 1.3em; height: 1.3em; border-radius: 4px; background: rgba(255,255,255,.9); }
+  .stage { position: absolute; inset: 9% 1.5% 3% 1.5%; }
+  .strip { position: absolute; left: 0; top: 18%; width: 10%; display: grid; gap: 9%; }
+  .thumb { aspect-ratio: 5 / 4; border-radius: 8px; background: rgba(255,255,255,.82); transform: perspective(400px) rotateY(24deg); transform-origin: left center; box-shadow: 0 8px 18px -8px rgba(0,0,0,.5); }
+  .thumb:nth-child(2) { background: #e9e2ff; } .thumb:nth-child(3) { background: #fdf3d2; }
+  .win { position: absolute; border-radius: 12px; background: var(--card); box-shadow: 0 16px 34px -18px rgba(0,0,0,.55); transition: all .9s cubic-bezier(.3,.8,.2,1); overflow: hidden; }
+  .win::before { content: ""; position: absolute; left: 10px; top: 9px; width: 34px; height: 8px; border-radius: 99px; background: radial-gradient(circle, #c9c4d6 4px, transparent 4.5px) 0 0 / 13px 8px repeat-x; }
+  .win b { position: absolute; left: 12px; bottom: 10px; font-size: clamp(9px, 1.3vw, 13px); font-weight: 600; color: var(--soft); }
+  .w1 { background: #fff; } .w2 { background: #f1ecff; } .w3 { background: #eef7f0; }
+  /* bagunça */
+  .desk .w1 { left: 22%; top: 12%; width: 46%; height: 52%; }
+  .desk .w2 { left: 38%; top: 30%; width: 44%; height: 50%; }
+  .desk .w3 { left: 52%; top: 8%;  width: 38%; height: 42%; }
+  /* organizado: principal à esquerda, sem cobrir a faixa */
+  .desk.tidy .w1 { left: 12.5%; top: 0; width: 52%; height: 100%; }
+  .desk.tidy .w2 { left: 65.6%; top: 0; width: 34.4%; height: 49%; }
+  .desk.tidy .w3 { left: 65.6%; top: 51%; width: 34.4%; height: 49%; }
+  .keys { position: absolute; left: 50%; bottom: 6%; transform: translateX(-50%); display: flex; gap: 6px; padding: 8px 12px; border-radius: 12px; background: rgba(29,24,48,.78); backdrop-filter: blur(8px); opacity: 0; transition: opacity .3s; }
+  .desk.press .keys { opacity: 1; }
+  kbd { font: 600 clamp(11px, 1.5vw, 15px) var(--sans); color: #fff; background: rgba(255,255,255,.16); border-radius: 7px; padding: 4px 9px; }
+  figcaption { text-align: center; font-size: 13px; color: var(--soft); margin-top: 14px; }
+  figure { margin: 0; }
+
+  section { padding: 76px 0 0; }
+  h2 { font-family: var(--display); font-size: clamp(27px, 3.6vw, 38px); letter-spacing: -0.02em; line-height: 1.12; margin: 0 0 12px; max-width: 22ch; }
+  .sub { color: var(--soft); max-width: 58ch; margin: 0 0 32px; font-size: 17px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 16px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 24px; }
+  .card h3 { margin: 0 0 6px; font-size: 18px; letter-spacing: -0.01em; }
+  .card p { margin: 0; color: var(--soft); font-size: 15.5px; }
+  .card .k { display: inline-block; margin-bottom: 14px; font-size: 12.5px; font-weight: 600; color: var(--violet-deep); background: #ece6fb; padding: 4px 9px; border-radius: 8px; }
+
+  .price { margin-top: 76px; background: var(--night); color: #fff; border-radius: 28px; padding: clamp(30px, 5vw, 56px); display: grid; grid-template-columns: 1.2fr 1fr; gap: 34px; align-items: center; }
+  .price h2 { color: #fff; }
+  .price ul { list-style: none; padding: 0; margin: 18px 0 0; display: grid; gap: 9px; color: #d9d2f1; font-size: 15.5px; }
+  .price li::before { content: "✓"; color: var(--lilac); margin-right: 10px; font-weight: 700; }
+  .tag { background: rgba(255,255,255,.07); border: 1px solid rgba(255,255,255,.14); border-radius: 22px; padding: 28px; text-align: center; }
+  .amount { font-family: var(--display); font-size: 62px; font-weight: 700; letter-spacing: -0.03em; line-height: 1; }
+  .tag p { color: #c5bde0; margin: 8px 0 20px; font-size: 14.5px; }
+  .tag .btn { width: 100%; justify-content: center; }
+  .tag .btn.primary { background: #fff; color: var(--night); box-shadow: none; }
+  .tag .fine { color: #a79fc6; }
+
+  .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; counter-reset: step; }
+  .step { position: relative; padding: 26px 24px 24px; border-radius: var(--radius); background: var(--card); border: 1px solid var(--line); }
+  .step::before { counter-increment: step; content: counter(step); display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--night); color: #fff; font-weight: 700; font-size: 14px; margin-bottom: 14px; }
+  .step h3 { margin: 0 0 6px; font-size: 18px; }
+  .step p { margin: 0; color: var(--soft); font-size: 15.5px; }
+  .pain { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .pain div { border-radius: var(--radius); padding: 24px; }
+  .pain .before { background: #fff; border: 1px dashed #d6cde9; color: var(--soft); }
+  .pain .after { background: #ece6fb; border: 1px solid #d8ccf7; }
+  .pain h3 { margin: 0 0 10px; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; }
+  .pain ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 15.5px; }
+  .guarantee { display: none; margin-top: 12px; font-size: 13.5px; color: #d9d2f1; }
+  .guarantee.on { display: block; }
+  .sticky { position: fixed; left: 50%; bottom: 18px; transform: translate(-50%, 140%); display: flex; align-items: center; gap: 14px; padding: 10px 10px 10px 18px; border-radius: 16px;
+            background: rgba(36,31,61,.92); backdrop-filter: blur(12px); color: #fff; box-shadow: 0 18px 40px -16px rgba(0,0,0,.6); transition: transform .35s ease; z-index: 10; white-space: nowrap; }
+  .sticky.show { transform: translate(-50%, 0); }
+  .sticky img { width: 26px; height: 26px; }
+  .sticky .btn { padding: 10px 16px; font-size: 15px; background: #fff; color: var(--night); }
+  @media (max-width: 760px) { .pain { grid-template-columns: 1fr; } }
+  details { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 16px 20px; margin-bottom: 10px; }
+  summary { font-weight: 600; cursor: pointer; list-style: none; display: flex; justify-content: space-between; gap: 16px; }
+  summary::after { content: "+"; color: var(--violet); font-weight: 500; }
+  details[open] summary::after { content: "–"; }
+  details p { margin: 10px 0 0; color: var(--soft); font-size: 15.5px; }
+
+  footer { padding: 60px 0 44px; color: var(--soft); font-size: 13.5px; display: flex; flex-wrap: wrap; gap: 8px 22px; justify-content: space-between; }
+  :focus-visible { outline: 3px solid var(--violet); outline-offset: 3px; border-radius: 6px; }
+  @media (max-width: 760px) { .price { grid-template-columns: 1fr; } .hero { padding-top: 22px; } }
+  @media (prefers-reduced-motion: reduce) { .win, .btn { transition: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <a class="brand" href="#"><img src="icon.png" alt="">Plano</a>
+    <div class="lang" role="group" aria-label="Language">
+      <button type="button" data-set="en">EN</button><button type="button" data-set="pt">PT</button>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <h1><span lang="en">Your windows, in place.</span><span lang="pt">Suas janelas, no lugar.</span></h1>
+      <p class="lede">
+        <span lang="en">Plano arranges your Mac windows by itself and brings back a whole workspace with one shortcut. It lives in the menu bar.</span>
+        <span lang="pt">O Plano organiza as janelas do Mac sozinho e traz de volta um espaço de trabalho inteiro com um atalho. Fica na barra de menus.</span>
+      </p>
+      <div class="buy">
+        <a class="btn primary" data-buy="usd" lang="en" href="#">Buy Plano <small data-price="usd"></small></a>
+        <a class="btn primary" data-buy="brl" lang="pt" href="#">Comprar o Plano <small data-price="brl"></small></a>
+      </div>
+      <p class="fine">
+        <span lang="en">One-time purchase · macOS 14 or later · Apple Silicon and Intel</span>
+        <span lang="pt">Pagamento único · macOS 14 ou posterior · Apple Silicon e Intel</span>
+      </p>
+
+      <figure>
+        <div class="desk" id="desk" aria-hidden="true">
+          <div class="menubar"><span> Finder</span><i></i></div>
+          <div class="stage">
+            <div class="strip"><div class="thumb"></div><div class="thumb"></div><div class="thumb"></div></div>
+            <div class="win w1"><b>Notes</b></div>
+            <div class="win w2"><b>Browser</b></div>
+            <div class="win w3"><b>Chat</b></div>
+          </div>
+          <div class="keys"><kbd>⌃</kbd><kbd>⌥</kbd><kbd>O</kbd></div>
+        </div>
+        <figcaption>
+          <span lang="en">Illustration: ⌃⌥O arranges the desk and leaves the Stage Manager strip uncovered.</span>
+          <span lang="pt">Ilustração: ⌃⌥O organiza a mesa e deixa livre a faixa do Organizador de Palco.</span>
+        </figcaption>
+      </figure>
+    </div>
+
+    <section>
+      <h2><span lang="en">Your Mac, without the window mess.</span><span lang="pt">Seu Mac, sem bagunça de janelas.</span></h2>
+      <p class="sub"><span lang="en">macOS leaves the arranging to you. Plano does it in a keystroke.</span><span lang="pt">O macOS deixa a arrumação com você. O Plano faz isso num atalho.</span></p>
+      <div class="pain">
+        <div class="before"><h3><span lang="en">Without Plano</span><span lang="pt">Sem o Plano</span></h3>
+          <ul lang="en"><li>Dragging and resizing the same windows every morning</li><li>Windows piled on top of each other</li><li>Rebuilding your setup after every meeting or monitor change</li></ul>
+          <ul lang="pt"><li>Arrastar e redimensionar as mesmas janelas toda manhã</li><li>Janelas empilhadas umas sobre as outras</li><li>Remontar tudo depois de cada reunião ou troca de monitor</li></ul></div>
+        <div class="after"><h3><span lang="en">With Plano</span><span lang="pt">Com o Plano</span></h3>
+          <ul lang="en"><li>Windows find their place as you open them</li><li>Each project comes back exactly as you left it</li><li>One shortcut, and everything is undoable</li></ul>
+          <ul lang="pt"><li>As janelas encontram o lugar conforme você abre</li><li>Cada projeto volta exatamente como você deixou</li><li>Um atalho, e tudo pode ser desfeito</li></ul></div>
+      </div>
+    </section>
+
+    <section>
+      <h2><span lang="en">Set up in a minute.</span><span lang="pt">Pronto em um minuto.</span></h2>
+      <div class="steps" style="margin-top:24px">
+        <div class="step"><h3><span lang="en">Install</span><span lang="pt">Instale</span></h3><p><span lang="en">Drag Plano to Applications and allow it to arrange windows.</span><span lang="pt">Arraste o Plano para Aplicativos e permita que ele organize as janelas.</span></p></div>
+        <div class="step"><h3><span lang="en">Arrange</span><span lang="pt">Organize</span></h3><p><span lang="en">Press ⌃⌥O, or turn on automatic tiling and forget about it.</span><span lang="pt">Pressione ⌃⌥O, ou ligue o mosaico automático e esqueça.</span></p></div>
+        <div class="step"><h3><span lang="en">Save</span><span lang="pt">Salve</span></h3><p><span lang="en">Name the setup as a workspace and bring it back with ⌃⌥1.</span><span lang="pt">Dê nome à arrumação como um espaço e traga de volta com ⌃⌥1.</span></p></div>
+      </div>
+    </section>
+
+    <section>
+      <h2><span lang="en">Less dragging. More working.</span><span lang="pt">Menos arrastar. Mais trabalhar.</span></h2>
+      <p class="sub">
+        <span lang="en">Everything Plano does is one shortcut or one click away, and every arrangement can be undone.</span>
+        <span lang="pt">Tudo o que o Plano faz está a um atalho ou a um clique, e toda organização pode ser desfeita.</span>
+      </p>
+      <div class="grid">
+        <div class="card"><span class="k">⌃⌥O</span>
+          <h3><span lang="en">Arrange the desk</span><span lang="pt">Organizar a mesa</span></h3>
+          <p><span lang="en">One shortcut lays out the visible windows. Pick the default for 2, 3 and 4 or more windows.</span><span lang="pt">Um atalho distribui as janelas visíveis. Escolha o padrão para 2, 3 e 4 ou mais janelas.</span></p></div>
+        <div class="card"><span class="k"><span lang="en">Automatic</span><span lang="pt">Automático</span></span>
+          <h3><span lang="en">Automatic tiling</span><span lang="pt">Mosaico automático</span></h3>
+          <p><span lang="en">The grid adapts when you open, close or minimize a window. Drag a title bar to swap places, drag an inner edge to resize neighbours.</span><span lang="pt">A grade se adapta quando você abre, fecha ou minimiza uma janela. Arraste pela barra de título para trocar de lugar e pela borda interna para redimensionar as vizinhas.</span></p></div>
+        <div class="card"><span class="k">⌃⌥P</span>
+          <h3><span lang="en">Saved workspaces</span><span lang="pt">Espaços salvos</span></h3>
+          <p><span lang="en">Name a set of windows once. Type its name, or press ⌃⌥1 to ⌃⌥9, and each window goes back to its spot.</span><span lang="pt">Dê nome a um conjunto de janelas uma vez. Digite o nome, ou use ⌃⌥1 a ⌃⌥9, e cada janela volta para o lugar.</span></p></div>
+        <div class="card"><span class="k">Stage Manager</span>
+          <h3><span lang="en">Works with Stage Manager</span><span lang="pt">Funciona com o Organizador de Palco</span></h3>
+          <p><span lang="en">Windows stop right before the strip of recent apps, so it stays visible. Windows parked in the strip are left alone.</span><span lang="pt">As janelas param logo antes da faixa de apps recentes, que continua visível. As janelas estacionadas na faixa não são mexidas.</span></p></div>
+        <div class="card"><span class="k"><span lang="en">Layouts</span><span lang="pt">Layouts</span></span>
+          <h3><span lang="en">Quick layouts with preview</span><span lang="pt">Layouts rápidos com prévia</span></h3>
+          <p><span lang="en">Side by side, main on the left, rows or grid. Hover a layout to see where each app goes before applying.</span><span lang="pt">Lado a lado, principal à esquerda, linhas ou grade. Passe o mouse para ver onde cada app fica antes de aplicar.</span></p></div>
+        <div class="card"><span class="k">⌘Z</span>
+          <h3><span lang="en">Undo, always</span><span lang="pt">Desfazer, sempre</span></h3>
+          <p><span lang="en">Undo brings back the previous positions. “Show all windows” recovers anything Plano has hidden.</span><span lang="pt">Desfazer recupera as posições anteriores. “Mostrar todas as janelas” traz de volta o que o Plano ocultou.</span></p></div>
+      </div>
+    </section>
+
+    <div class="price" id="buy">
+      <div>
+        <h2><span lang="en">Pay once. It's yours.</span><span lang="pt">Pague uma vez. É seu.</span></h2>
+        <ul lang="en">
+          <li>No subscription, no account</li>
+          <li>Updates delivered inside the app</li>
+          <li>English and Portuguese</li>
+          <li>Your workspaces stay on your Mac</li>
+        </ul>
+        <ul lang="pt">
+          <li>Sem assinatura, sem conta</li>
+          <li>Atualizações entregues dentro do app</li>
+          <li>Português e inglês</li>
+          <li>Seus espaços ficam no seu Mac</li>
+        </ul>
+      </div>
+      <div class="tag">
+        <div class="amount" lang="en" data-price="usd"></div>
+        <div class="amount" lang="pt" data-price="brl"></div>
+        <p><span lang="en">one-time purchase</span><span lang="pt">pagamento único</span></p>
+        <a class="btn primary" data-buy="usd" lang="en" href="#">Buy with card</a>
+        <a class="btn primary" data-buy="brl" lang="pt" href="#">Comprar agora</a>
+        <div class="guarantee" id="guarantee"></div>
+        <div class="fine"><span lang="en">Secure checkout by Stripe. The download link opens right after payment.</span><span lang="pt">Pagamento seguro pelo Stripe. O link de download abre logo após o pagamento.</span></div>
+      </div>
+    </div>
+
+    <section>
+      <h2><span lang="en">Questions</span><span lang="pt">Perguntas</span></h2>
+      <div style="margin-top:24px">
+        <details><summary><span lang="en">Which Macs does it run on?</span><span lang="pt">Em quais Macs funciona?</span></summary>
+          <p><span lang="en">macOS 14 (Sonoma) or later, on Apple Silicon and Intel.</span><span lang="pt">macOS 14 (Sonoma) ou posterior, em Apple Silicon e Intel.</span></p></details>
+        <details><summary><span lang="en">Why does it ask for Accessibility access?</span><span lang="pt">Por que ele pede acesso de Acessibilidade?</span></summary>
+          <p><span lang="en">macOS only lets an app move and resize other apps' windows with that permission. Plano uses it for nothing else.</span><span lang="pt">O macOS só deixa um app mover e redimensionar janelas de outros apps com essa permissão. O Plano não a usa para mais nada.</span></p></details>
+        <details><summary><span lang="en">What data does Plano keep?</span><span lang="pt">Que dados o Plano guarda?</span></summary>
+          <p><span lang="en">Your saved workspaces and a local recovery log, which can include app names and window titles. They stay in your Mac's Library folder and are never sent anywhere.</span><span lang="pt">Seus espaços salvos e um registro local de recuperação, que pode incluir nomes de apps e títulos de janelas. Ficam na pasta Biblioteca do seu Mac e não são enviados a lugar nenhum.</span></p></details>
+        <details><summary><span lang="en">Is it on the Mac App Store?</span><span lang="pt">Está na Mac App Store?</span></summary>
+          <p><span lang="en">No. Plano is sold here and delivered as a direct download, signed and notarized by Apple.</span><span lang="pt">Não. O Plano é vendido aqui e entregue por download direto, assinado e notarizado pela Apple.</span></p></details>
+        <details><summary><span lang="en">How do updates work?</span><span lang="pt">Como funcionam as atualizações?</span></summary>
+          <p><span lang="en">Choose “Check for updates” in the Plano menu. New versions download and install inside the app.</span><span lang="pt">Escolha “Buscar atualizações” no menu do Plano. As novas versões são baixadas e instaladas dentro do app.</span></p></details>
+        <details><summary><span lang="en">Which currency will I pay in?</span><span lang="pt">Em que moeda eu pago?</span></summary>
+          <p><span lang="en">US dollars ($9). Buyers in Brazil see the price in reais (R$ 39) at checkout.</span><span lang="pt">Em dólar (US$ 9). Quem compra do Brasil vê o preço em reais (R$ 39) no pagamento.</span></p></details>
+        <details><summary><span lang="en">Does it work with Stage Manager?</span><span lang="pt">Funciona com o Organizador de Palco?</span></summary>
+          <p><span lang="en">Yes. Windows stop before the strip of recent apps, and opening a workspace brings its windows onto the same stage without hiding your other apps.</span><span lang="pt">Sim. As janelas param antes da faixa de apps recentes, e abrir um espaço junta as janelas dele no mesmo palco sem ocultar os outros apps.</span></p></details>
+      </div>
+    </section>
+  </main>
+
+  <div class="sticky" id="sticky" aria-hidden="true">
+    <img src="icon.png" alt=""><span><b>Plano</b> · <span lang="en" data-price="usd"></span><span lang="pt" data-price="brl"></span></span>
+    <a class="btn" data-buy href="#" tabindex="-1"><span lang="en">Buy</span><span lang="pt">Comprar</span></a>
+  </div>
+
+  <footer>
+    <span>Plano <span id="version"></span> · <span lang="en">Made in Brazil</span><span lang="pt">Feito no Brasil</span></span>
+    <span><a id="support" hidden></a></span>
+  </footer>
+</div>
+
+<script>
+  const root = document.documentElement;
+  const saved = new URLSearchParams(location.search).get("lang") || localStorage.getItem("plano-lang");
+  function setLang(lang) {
+    root.dataset.lang = lang; root.lang = lang === "pt" ? "pt-BR" : "en";
+    document.title = lang === "pt" ? "Plano — layouts de janelas para Mac" : "Plano — window layouts for Mac";
+    document.querySelectorAll("[data-set]").forEach(b => b.setAttribute("aria-pressed", b.dataset.set === lang));
+    try { localStorage.setItem("plano-lang", lang); } catch (e) {}
+  }
+  setLang(saved === "pt" ? "pt" : "en");   // inglês é o padrão; português só pelo botão PT
+  document.querySelectorAll("[data-set]").forEach(b => b.addEventListener("click", () => setLang(b.dataset.set)));
+
+  document.querySelectorAll('[data-price="usd"]').forEach(e => e.textContent = PLANO.priceUSD);
+  document.querySelectorAll('[data-price="brl"]').forEach(e => e.textContent = PLANO.priceBRL);
+  document.querySelectorAll("[data-buy]").forEach(a => {
+    if (PLANO.checkout) a.href = PLANO.checkout; else a.setAttribute("aria-disabled", "true");
+  });
+  if (PLANO.refundDays > 0) {
+    const g = document.getElementById("guarantee"); g.classList.add("on");
+    g.innerHTML = `<span lang="en">${PLANO.refundDays}-day money-back guarantee.</span><span lang="pt">Reembolso garantido em ${PLANO.refundDays} dias.</span>`;
+  }
+  // Barra de compra fixa depois que o botão do topo sai da tela.
+  const sticky = document.getElementById("sticky"), hero = document.querySelector(".buy");
+  const priceCard = document.getElementById("buy");
+  const syncSticky = () => {
+    const r = priceCard.getBoundingClientRect();
+    const show = hero.getBoundingClientRect().bottom < 0 && !(r.top < innerHeight && r.bottom > 0);
+    sticky.classList.toggle("show", show);
+  };
+  addEventListener("scroll", syncSticky, { passive: true }); syncSticky();
+  document.getElementById("version").textContent = PLANO.version;
+  if (PLANO.support) { const s = document.getElementById("support"); s.hidden = false; s.href = "mailto:" + PLANO.support; s.textContent = PLANO.support; }
+
+  // Ilustração: bagunça → atalho → organizado, em repetição.
+  const desk = document.getElementById("desk");
+  if (!matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    const step = () => {
+      desk.classList.add("press");
+      setTimeout(() => desk.classList.add("tidy"), 450);
+      setTimeout(() => desk.classList.remove("press"), 1300);
+      setTimeout(() => desk.classList.remove("tidy"), 4200);
+    };
+    setTimeout(step, 900); setInterval(step, 6200);
+  } else { desk.classList.add("tidy"); }
+</script>
+</body>
+</html>

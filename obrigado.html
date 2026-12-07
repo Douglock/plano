@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Plano — thank you</title>
+<link rel="icon" href="icon.png">
+<script>
+/* Endereço do pacote notarizado. Preencher depois do primeiro build de distribuição. */
+const DOWNLOAD = "";
+</script>
+<style>
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: #f6f3fc; color: #1d1830; font-family: -apple-system, BlinkMacSystemFont, "Inter", sans-serif; line-height: 1.55; -webkit-font-smoothing: antialiased; }
+  main { max-width: 560px; padding: 40px 24px; text-align: center; }
+  img { width: 84px; height: 84px; }
+  h1 { font-size: 36px; letter-spacing: -0.02em; margin: 14px 0 8px; }
+  p { color: #5b5470; margin: 0 0 22px; }
+  a.btn { display: inline-block; padding: 14px 24px; border-radius: 14px; background: #241f3d; color: #fff; font-weight: 600; text-decoration: none; }
+  a.btn[aria-disabled="true"] { opacity: .5; pointer-events: none; }
+  ol { text-align: left; background: #fff; border: 1px solid #dcd4f0; border-radius: 16px; padding: 20px 22px 20px 42px; margin: 30px 0 0; color: #5b5470; font-size: 15.5px; }
+  li + li { margin-top: 8px; }
+  [data-lang="pt"] [lang="en"], [data-lang="en"] [lang="pt"] { display: none; }
+</style>
+</head>
+<body>
+<main>
+  <img src="icon.png" alt="">
+  <h1><span lang="en">Thank you!</span><span lang="pt">Obrigado!</span></h1>
+  <p><span lang="en">Your payment went through. Stripe has emailed your receipt. Download Plano below.</span><span lang="pt">Seu pagamento foi aprovado. O Stripe enviou o recibo por e-mail. Baixe o Plano abaixo.</span></p>
+  <a class="btn" id="dl" href="#"><span lang="en">Download Plano for Mac</span><span lang="pt">Baixar o Plano para Mac</span></a>
+  <ol lang="en">
+    <li>Open the ZIP and drag <b>Plano</b> to <b>Applications</b>.</li>
+    <li>Open Plano and click <b>Open Settings</b> to allow it to control windows.</li>
+    <li>Press <b>⌃⌥O</b> to arrange the desk, or <b>⌃⌥P</b> to save a workspace.</li>
+  </ol>
+  <ol lang="pt">
+    <li>Abra o ZIP e arraste o <b>Plano</b> para <b>Aplicativos</b>.</li>
+    <li>Abra o Plano e clique em <b>Abrir Ajustes</b> para permitir que ele controle as janelas.</li>
+    <li>Pressione <b>⌃⌥O</b> para organizar a mesa, ou <b>⌃⌥P</b> para salvar um espaço.</li>
+  </ol>
+</main>
+<script>
+  const q = new URLSearchParams(location.search).get("lang");
+  const pt = q === "pt";   // inglês é o padrão
+  document.documentElement.dataset.lang = pt ? "pt" : "en";
+  document.documentElement.lang = pt ? "pt-BR" : "en";
+  const dl = document.getElementById("dl");
+  if (DOWNLOAD) dl.href = DOWNLOAD; else dl.setAttribute("aria-disabled", "true");
+</script>
+</body>
+</html>
