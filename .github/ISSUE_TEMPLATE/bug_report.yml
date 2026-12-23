@@ -1,0 +1,36 @@
+name: Bug report
+description: Something in Plano doesn't work as expected
+labels: [bug]
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what Plano did instead.
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Plano and macOS versions
+      placeholder: Plano 0.8.4, macOS 26.2
+    validations:
+      required: true
+  - type: dropdown
+    id: stage
+    attributes:
+      label: Is Stage Manager on?
+      options: ["Yes", "No", "Not sure"]
+    validations:
+      required: true
+  - type: input
+    id: displays
+    attributes:
+      label: Displays
+      placeholder: Laptop plus one external
+  - type: textarea
+    id: log
+    attributes:
+      label: Log (optional)
+      description: The last lines of ~/Library/Logs/Plano/rooms.log. They can contain window titles, so remove anything private.
+      render: text

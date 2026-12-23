@@ -1,0 +1,50 @@
+<p align="center"><img src="docs/banner.svg" alt="Plano: suas janelas no lugar" width="100%"></p>
+
+<p align="center"><a href="README.md">English</a> · <b>Português</b></p>
+
+O Plano é um organizador de janelas que fica na barra de menus do Mac. Ele arruma as janelas abertas com um atalho e guarda grupos de janelas, para um projeto inteiro voltar de uma vez.
+
+## Instalar
+
+Ainda não há um download pronto aqui, então por enquanto você compila o Plano no seu Mac. É preciso ter o macOS 14 ou posterior e as ferramentas de desenvolvimento da Apple (`xcode-select --install`).
+
+```sh
+git clone https://github.com/Douglock/plano.git
+cd plano
+./build-plano.sh
+```
+
+Descompacte `build/Plano-macOS.zip` e mova o `Plano.app` para Aplicativos. Sem uma identidade de assinatura, o macOS pode pedir de novo a permissão de acesso a cada compilação. Para evitar isso, use sempre o mesmo certificado:
+
+```sh
+PLANO_SIGN_IDENTITY="Apple Development: Seu Nome" ./build-plano.sh
+```
+
+## Uso
+
+1. Abra `Plano.app` em **Aplicativos**.
+2. Clique em **Abrir Ajustes**. No macOS 27.3, adicione o Plano em **Privacidade e Segurança → System & App Protection Override**. Se houver a opção de escolher apps específicos, selecione os apps que quer organizar. Nas versões anteriores, use **Acessibilidade**. Ao voltar, clique em **Verificar acesso** se a confirmação ainda não estiver visível.
+3. Use **Control + Option + P** ou o ícone do Plano na barra de menus. Digite o nome de um espaço, pressione Return, selecione as janelas e clique em **Criar espaço**. O atalho atual aparece no menu.
+4. Clique em um espaço no menu do Plano ou escolha um espaço na paleta e pressione Return. O Plano tenta trazer janelas abertas de outra Mesa quando o macOS permite mover o grupo inteiro do app e o grupo faz parte do espaço salvo. Tab alterna entre layouts compatíveis com as janelas e o monitor. Use **Mostrar todas as janelas** na barra de menus para trazer de volta as janelas ocultas ou deslocadas pelo Plano.
+
+Ative **Mosaico automático** no menu para distribuir as janelas visíveis em cada monitor. A grade se adapta quando você abre, fecha, minimiza ou traz uma janela de volta. Arraste pela barra de título para ver a prévia do destino e das janelas que vão abrir espaço. Arraste para o terço de baixo da tela para ver o encaixe em uma faixa mais baixa, com as outras janelas em cima. Solte para reorganizar o mosaico. Arraste uma borda interna e solte para repartir o espaço entre as vizinhas. Desmarque a opção para parar e manter a disposição atual.
+
+Com o mosaico automático ligado, foque uma janela e use **Layouts rápidos → Deixar esta janela fora do mosaico**. Para voltar, use **Incluir esta janela no mosaico**. A escolha vale durante a sessão do Plano.
+
+Pressione **Control + Option + O** (ou **Organizar mesa** no menu) para organizar as janelas visíveis com o layout padrão. Em **Configurações**, escolha o padrão para 2 janelas, 3 janelas e 4 ou mais. Se o padrão não couber no monitor, o Plano usa o primeiro layout que cabe.
+
+Na paleta, **Mesa atual** mostra um ícone por janela. Clique num ícone, ou use **Option + 1 a 9**, para deixar a janela fora do layout ou incluí-la de volta. Com mais de 12 janelas, a seleção volta a ser um menu.
+
+Em **Layouts rápidos**, no menu do Plano, escolha um layout para as janelas visíveis do monitor sob o cursor. As mesmas sugestões ficam em **Mesa atual** na paleta do Plano. Use o seletor de janelas para montar uma combinação. Se todas não couberem, **Sugerir combinação** seleciona um grupo menor. Use **Em cima e embaixo** para dispor as janelas em linhas que ocupam a largura do monitor. Passe o mouse sobre um layout para ver a posição de cada app na miniatura e clique para aplicar. **Desfazer organização** no menu ou **⌘Z** na paleta recupera as posições anteriores de um ajuste rápido ou arraste. Ao criar um espaço com três janelas, o Plano sugere **Principal à esquerda**. Use **Largura** e **Altura** para ajustar a janela principal e dividir as duas da direita.
+
+O Plano abre no idioma do Mac. Em **Configurações → Idioma**, escolha **Português (Brasil)** ou **English**. O Plano reabre após confirmar. Marque **Abrir o Plano ao iniciar a sessão** para ele estar pronto depois de reiniciar o Mac. Em **Configurações**, escolha **Só barra de menus** ou **Barra de menus e Dock** e ajuste os atalhos da paleta e de organizar a mesa: clique no atalho e pressione a nova combinação. Um toque rápido no atalho abre a busca e Return confirma. Para ir mais rápido, segure Control + Option, pressione P, use as setas e solte Control ou Option para abrir o espaço.
+
+Os itens de diagnóstico aparecem em **Ferramentas** ao abrir o menu do Plano com a tecla Option pressionada. **Testar janelas** (ou **⌘T** na paleta) abre o seletor sem criar um espaço. Selecione até quatro janelas comuns e clique em **Testar e restaurar**. O Plano aplica o layout, relê as posições e dimensões pelo macOS e depois restaura as posições registradas. O resultado fica no menu da barra de menus. O Plano preserva o registro de recuperação se uma janela precisar de nova tentativa.
+
+Os espaços ficam em `~/Library/Application Support/Plano/rooms.json`. O histórico local de recuperação fica ao lado do arquivo de espaços. Os logs locais podem conter nomes e títulos de janelas.
+
+## Créditos
+
+O Plano nasceu do [Rooms](https://github.com/saragordic/rooms), de Sara Gordić, e usa o [Sparkle](https://sparkle-project.org) para as atualizações. Os avisos completos estão em [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+Feito no Brasil por [Doug San](https://github.com/Douglock). Distribuído sob a [licença MIT](LICENSE).
