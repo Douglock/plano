@@ -7,7 +7,7 @@
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-967fdf" alt="MIT License"></a>
 </p>
 
-<p align="center"><b>English</b> · <a href="README.pt-BR.md">Português</a></p>
+<p align="center"><a href="https://github.com/Douglock/plano/releases/latest/download/Plano.dmg"><b>Download</b></a> · <a href="https://plano.theds.com.br/">Website</a> · <a href="README.pt-BR.md">Português</a></p>
 
 Plano is a window manager that lives in the Mac menu bar. It arranges the windows you have open with one shortcut, and remembers groups of windows so a whole project comes back at once.
 
@@ -99,4 +99,4 @@ There are free ways to help too. See [SUPPORT.md](SUPPORT.md).
 
 Plano started from [Rooms](https://github.com/saragordic/rooms) by Sara Gordić. It includes [Sparkle](https://sparkle-project.org). See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-Made in Brazil by [Doug San](https://github.com/Douglock). Released under the [MIT License](LICENSE).
+Made in Brazil by [Doug San](https://github.com/Douglock), who also runs [THEDS](https://theds.com.br/). Released under the [MIT License](LICENSE).

@@ -1,6 +1,6 @@
 <p align="center"><img src="docs/banner.svg" alt="Plano: suas janelas no lugar" width="100%"></p>
 
-<p align="center"><a href="README.md">English</a> · <b>Português</b></p>
+<p align="center"><a href="https://github.com/Douglock/plano/releases/latest/download/Plano.dmg"><b>Baixar</b></a> · <a href="https://plano.theds.com.br/">Site</a> · <a href="README.md">English</a></p>
 
 O Plano é um organizador de janelas que fica na barra de menus do Mac. Ele arruma as janelas abertas com um atalho e guarda grupos de janelas, para um projeto inteiro voltar de uma vez.
 
@@ -73,4 +73,4 @@ Também dá para ajudar de graça: deixe uma estrela, conte para alguém ou [rel
 
 O Plano nasceu do [Rooms](https://github.com/saragordic/rooms), de Sara Gordić, e usa o [Sparkle](https://sparkle-project.org) para as atualizações. Os avisos completos estão em [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-Feito no Brasil por [Doug San](https://github.com/Douglock). Distribuído sob a [licença MIT](LICENSE).
+Feito no Brasil por [Doug San](https://github.com/Douglock), que também é o criador da [THEDS](https://theds.com.br/). Distribuído sob a [licença MIT](LICENSE).
