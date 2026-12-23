@@ -37,20 +37,29 @@ The first two can be changed in Settings. There you can also turn on snapping ke
 
 ## Install
 
-There is no ready-made download here yet, so for now you build Plano on your Mac. You need macOS 14 or later and Apple's developer tools (`xcode-select --install`).
+**[Download Plano.dmg](https://github.com/Douglock/plano/releases/latest/download/Plano.dmg)** (macOS 14 or later, Apple Silicon and Intel)
+
+1. Open the DMG, drag Plano to Applications and open it.
+2. macOS says it can't check the app. Close the message.
+3. Open **System Settings → Privacy & Security**, scroll down and click **Open Anyway**. You only do this once per version.
+4. Allow Plano to control windows in **Privacy & Security → Accessibility** (on macOS 27.3 or later, **System & App Protection Override**).
+
+macOS shows that message because Plano isn't notarized, which needs a paid Apple developer account. The code is all here if you'd rather check it or build it yourself. After you install a new version, macOS may ask for the permission in step 4 again.
+
+### Build it yourself
+
+You need Apple's developer tools (`xcode-select --install`).
 
 ```sh
 git clone https://github.com/Douglock/plano.git
 cd plano
-./build-plano.sh
+make dmg
 ```
 
-Unzip `build/Plano-macOS.zip`, move `Plano.app` to Applications and open it. Plano asks for permission to control windows in **System Settings → Privacy & Security → Accessibility** (on macOS 27.3 or later, **System & App Protection Override**).
-
-Without a signing identity the app is signed ad hoc, and macOS may ask for that permission again after each build. To avoid it, sign every build with the same certificate:
+The result is `build/Plano.dmg`. To keep the window permission between builds, sign every build with the same certificate:
 
 ```sh
-PLANO_SIGN_IDENTITY="Apple Development: Your Name" ./build-plano.sh
+PLANO_SIGN_IDENTITY="Apple Development: Your Name" make dmg
 ```
 
 ## Privacy
@@ -73,7 +82,7 @@ Want to help? Start with [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Support Plano
 
-Plano is free to build and use. If it saves you time, you can support its development with any amount.
+Plano is free. If it saves you time, you can support its development with any amount.
 
 - [Card, Apple Pay or Google Pay, in US dollars](https://donate.stripe.com/fZufZg2Iydq73B9a2Z9Ve04)
 - [Pix or card, in Brazilian reais](https://donate.stripe.com/8x2eVc82S85N3B92Ax9Ve03)
@@ -88,6 +97,6 @@ There are free ways to help too. See [SUPPORT.md](SUPPORT.md).
 
 ## Credits
 
-Plano started from [Rooms](https://github.com/saragordic/rooms) by Sara Gordić. Updates use [Sparkle](https://sparkle-project.org). See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Plano started from [Rooms](https://github.com/saragordic/rooms) by Sara Gordić. It includes [Sparkle](https://sparkle-project.org). See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 Made in Brazil by [Doug San](https://github.com/Douglock). Released under the [MIT License](LICENSE).

@@ -2,7 +2,7 @@
 
 ## 0.8.4 (2026-12-23)
 
-First open-source release.
+First open-source release, with a DMG to download.
 
 ### Fixed
 - ⌃⌥O works again when Stage Manager has apps in its strip.

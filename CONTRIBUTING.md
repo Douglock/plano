@@ -12,6 +12,7 @@ Open an issue with your macOS version, how many displays you use, and whether St
 make test     # layouts, matching and storage (needs Xcode)
 make build    # compile only
 make app      # build/Plano-macOS.zip, universal
+make dmg      # the same app in build/Plano.dmg
 ```
 
 - Logic that doesn't need AppKit goes in `Sources/RoomsCore`, with a test in `Tests/RoomsCoreTests`.

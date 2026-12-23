@@ -6,18 +6,29 @@ O Plano é um organizador de janelas que fica na barra de menus do Mac. Ele arru
 
 ## Instalar
 
-Ainda não há um download pronto aqui, então por enquanto você compila o Plano no seu Mac. É preciso ter o macOS 14 ou posterior e as ferramentas de desenvolvimento da Apple (`xcode-select --install`).
+**[Baixar o Plano.dmg](https://github.com/Douglock/plano/releases/latest/download/Plano.dmg)** (macOS 14 ou posterior, Apple Silicon e Intel)
+
+1. Abra o DMG, arraste o Plano para Aplicativos e abra.
+2. O macOS avisa que não pôde verificar o app. Feche o aviso.
+3. Abra **Ajustes do Sistema → Privacidade e Segurança**, role até o fim e clique em **Abrir Mesmo Assim**. Isso só acontece uma vez por versão.
+4. Permita que o Plano controle as janelas quando ele pedir.
+
+O aviso aparece porque o Plano não é autenticado pela Apple, o que exige uma conta paga de desenvolvedor. O código está todo aqui, se você preferir conferir ou compilar. Depois de instalar uma versão nova, o macOS pode pedir de novo a permissão do passo 4.
+
+### Compilar você mesmo
+
+São necessárias as ferramentas de desenvolvimento da Apple (`xcode-select --install`).
 
 ```sh
 git clone https://github.com/Douglock/plano.git
 cd plano
-./build-plano.sh
+make dmg
 ```
 
-Descompacte `build/Plano-macOS.zip` e mova o `Plano.app` para Aplicativos. Sem uma identidade de assinatura, o macOS pode pedir de novo a permissão de acesso a cada compilação. Para evitar isso, use sempre o mesmo certificado:
+O resultado fica em `build/Plano.dmg`. Para manter a permissão entre compilações, assine sempre com o mesmo certificado:
 
 ```sh
-PLANO_SIGN_IDENTITY="Apple Development: Seu Nome" ./build-plano.sh
+PLANO_SIGN_IDENTITY="Apple Development: Seu Nome" make dmg
 ```
 
 ## Uso
@@ -45,7 +56,7 @@ Os espaços ficam em `~/Library/Application Support/Plano/rooms.json`. O histór
 
 ## Apoie o Plano
 
-O Plano é livre para compilar e usar. Se ele poupa o seu tempo, você pode apoiar o desenvolvimento com qualquer valor.
+O Plano é grátis. Se ele poupa o seu tempo, você pode apoiar o desenvolvimento com qualquer valor.
 
 - [Pix ou cartão, em reais](https://donate.stripe.com/8x2eVc82S85N3B92Ax9Ve03)
 - [Cartão, Apple Pay ou Google Pay, em dólar](https://donate.stripe.com/fZufZg2Iydq73B9a2Z9Ve04)
