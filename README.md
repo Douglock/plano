@@ -71,6 +71,21 @@ A few features rely on private macOS interfaces, such as finding a window's numb
 
 Want to help? Start with [CONTRIBUTING.md](CONTRIBUTING.md).
 
+## Support Plano
+
+Plano is free to build and use. If it saves you time, you can support its development with any amount.
+
+- [Card, Apple Pay or Google Pay, in US dollars](https://donate.stripe.com/fZufZg2Iydq73B9a2Z9Ve04)
+- [Pix or card, in Brazilian reais](https://donate.stripe.com/8x2eVc82S85N3B92Ax9Ve03)
+
+There are free ways to help too. See [SUPPORT.md](SUPPORT.md).
+
+<p align="center">
+  <a href="https://donate.stripe.com/fZufZg2Iydq73B9a2Z9Ve04"><img src="https://img.shields.io/badge/Support_Plano-7c5cd6?style=for-the-badge&logo=stripe&logoColor=white" alt="Support Plano"></a>
+  <a href="https://x.com/odougsantana"><img src="https://img.shields.io/badge/Follow_on_X-000000?style=for-the-badge&logo=x&logoColor=white" alt="Follow on X"></a>
+  <a href="https://www.instagram.com/dougsan/"><img src="https://img.shields.io/badge/Follow_on_Instagram-E4405F?style=for-the-badge&logo=instagram&logoColor=white" alt="Follow on Instagram"></a>
+</p>
+
 ## Credits
 
 Plano started from [Rooms](https://github.com/saragordic/rooms) by Sara Gordić. Updates use [Sparkle](https://sparkle-project.org). See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

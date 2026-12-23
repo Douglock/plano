@@ -43,6 +43,21 @@ Os itens de diagnóstico aparecem em **Ferramentas** ao abrir o menu do Plano co
 
 Os espaços ficam em `~/Library/Application Support/Plano/rooms.json`. O histórico local de recuperação fica ao lado do arquivo de espaços. Os logs locais podem conter nomes e títulos de janelas.
 
+## Apoie o Plano
+
+O Plano é livre para compilar e usar. Se ele poupa o seu tempo, você pode apoiar o desenvolvimento com qualquer valor.
+
+- [Pix ou cartão, em reais](https://donate.stripe.com/8x2eVc82S85N3B92Ax9Ve03)
+- [Cartão, Apple Pay ou Google Pay, em dólar](https://donate.stripe.com/fZufZg2Iydq73B9a2Z9Ve04)
+
+Também dá para ajudar de graça: deixe uma estrela, conte para alguém ou [relate um problema](https://github.com/Douglock/plano/issues/new/choose).
+
+<p align="center">
+  <a href="https://donate.stripe.com/8x2eVc82S85N3B92Ax9Ve03"><img src="https://img.shields.io/badge/Apoiar_com_Pix-7c5cd6?style=for-the-badge&logo=stripe&logoColor=white" alt="Apoiar com Pix"></a>
+  <a href="https://x.com/odougsantana"><img src="https://img.shields.io/badge/Seguir_no_X-000000?style=for-the-badge&logo=x&logoColor=white" alt="Seguir no X"></a>
+  <a href="https://www.instagram.com/dougsan/"><img src="https://img.shields.io/badge/Seguir_no_Instagram-E4405F?style=for-the-badge&logo=instagram&logoColor=white" alt="Seguir no Instagram"></a>
+</p>
+
 ## Créditos
 
 O Plano nasceu do [Rooms](https://github.com/saragordic/rooms), de Sara Gordić, e usa o [Sparkle](https://sparkle-project.org) para as atualizações. Os avisos completos estão em [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
