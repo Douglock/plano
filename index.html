@@ -7,10 +7,13 @@
 <meta name="description" content="Plano arranges your Mac windows by itself and brings back whole workspaces with one shortcut. Free and open source.">
 <meta property="og:title" content="Plano — window layouts for Mac">
 <meta property="og:description" content="Automatic tiling, saved workspaces and Stage Manager support. Free and open source.">
-<meta property="og:image" content="https://douglock.github.io/plano/og.png">
-<meta property="og:url" content="https://douglock.github.io/plano/">
-<meta name="twitter:image" content="https://douglock.github.io/plano/og.png">
+<meta property="og:image" content="https://plano.theds.com.br/og.png">
+<meta property="og:url" content="https://plano.theds.com.br/">
+<meta name="twitter:image" content="https://plano.theds.com.br/og.png">
 <meta name="twitter:card" content="summary_large_image">
+<meta name="author" content="Doug San">
+<meta name="twitter:creator" content="@odougsantana">
+<link rel="canonical" href="https://plano.theds.com.br/">
 <link rel="icon" href="icon.png">
 <script>
 const PLANO = {
@@ -175,7 +178,10 @@ const PLANO = {
   details[open] summary::after { content: "–"; }
   details p { margin: 10px 0 0; color: var(--soft); font-size: 15.5px; }
 
-  footer { padding: 60px 0 44px; color: var(--soft); font-size: 13.5px; display: flex; flex-wrap: wrap; gap: 8px 22px; justify-content: space-between; }
+  footer { margin-top: 72px; padding: 34px 0 48px; border-top: 1px solid var(--line); color: var(--soft); font-size: 14px; display: flex; flex-wrap: wrap; gap: 28px; justify-content: space-between; align-items: center; }
+  .by { display: grid; gap: 8px; } .by b { font-size: 19px; color: var(--ink); letter-spacing: -0.01em; }
+  .by nav { display: flex; flex-wrap: wrap; gap: 0 20px; } .by nav a { padding: 8px 0; font-size: 15px; font-weight: 600; color: var(--violet-deep); text-decoration: none; } .by nav a:hover { text-decoration: underline; }
+  .theds { display: grid; gap: 8px; justify-items: start; text-decoration: none; } .theds img { display: block; }
   :focus-visible { outline: 3px solid var(--violet); outline-offset: 3px; border-radius: 6px; }
   @media (max-width: 760px) { .price { grid-template-columns: 1fr; } .hero { padding-top: 22px; } }
   @media (prefers-reduced-motion: reduce) { .win, .btn { transition: none; } }
@@ -346,8 +352,18 @@ const PLANO = {
   </div>
 
   <footer>
-    <span>Plano <span id="version"></span> · <span lang="en">Made in Brazil</span><span lang="pt">Feito no Brasil</span></span>
-    <span><a id="support" hidden></a></span>
+    <div class="by">
+      <b><span lang="en">Made in Brazil by Doug San</span><span lang="pt">Feito no Brasil por Doug San</span></b>
+      <nav aria-label="Doug San">
+        <a href="https://x.com/odougsantana">X</a>
+        <a href="https://www.instagram.com/dougsan/">Instagram</a>
+        <a href="https://www.youtube.com/@dougsanbr">YouTube</a>
+        <a href="https://github.com/Douglock">GitHub</a>
+        <a href="https://trabalhemenosterca.substack.com/">Newsletter</a>
+      </nav>
+      <span>Plano <span id="version"></span> <a id="support" hidden></a></span>
+    </div>
+    <a class="theds" href="https://theds.com.br/"><span lang="en">From the maker of</span><span lang="pt">Do criador da</span><img src="theds.svg" alt="THEDS" width="138" height="72"></a>
   </footer>
 </div>
 
@@ -368,7 +384,7 @@ const PLANO = {
   const priceCard = document.getElementById("get");
   const syncSticky = () => {
     const r = priceCard.getBoundingClientRect();
-    const show = hero.getBoundingClientRect().bottom < 0 && !(r.top < innerHeight && r.bottom > 0);
+    const show = hero.getBoundingClientRect().bottom < 0 && !(r.top < innerHeight && r.bottom > 0) && document.querySelector("footer").getBoundingClientRect().top > innerHeight;
     sticky.classList.toggle("show", show);
   };
   addEventListener("scroll", syncSticky, { passive: true }); syncSticky();
