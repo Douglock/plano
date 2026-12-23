@@ -66,7 +66,7 @@ const PLANO = {
   .follow a { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; font-size: 15px; font-weight: 600; text-decoration: none; }
   .follow a:hover { color: var(--violet); }
 
-  /* Ilustração: uma mesa do Mac com a faixa do Organizador de Palco e o mosaico */
+  /* Ilustração: uma mesa do Mac com a faixa do Organizador Visual e o mosaico */
   .desk { margin: 46px auto 0; max-width: 900px; aspect-ratio: 16 / 10; border-radius: 22px; padding: 12px; position: relative;
           background: linear-gradient(150deg, #3a2f66, #6a55b8 55%, #b7a4ee); box-shadow: 0 40px 80px -40px rgba(74,58,134,.75); overflow: hidden; }
   .menubar { height: 5%; display: flex; align-items: center; gap: 6px; padding: 0 2%; color: rgba(255,255,255,.85); font-size: clamp(8px, 1.2vw, 12px); }
@@ -273,7 +273,7 @@ const PLANO = {
           <h3><span lang="en">Saved workspaces</span><span lang="pt">Espaços salvos</span></h3>
           <p><span lang="en">Name a set of windows once. Type its name, or press ⌃⌥1 to ⌃⌥9, and each window goes back to its spot.</span><span lang="pt">Dê nome a um conjunto de janelas uma vez. Digite o nome, ou use ⌃⌥1 a ⌃⌥9, e cada janela volta para o lugar.</span></p></div>
         <div class="card"><span class="k">Stage Manager</span>
-          <h3><span lang="en">Works with Stage Manager</span><span lang="pt">Funciona com o Organizador de Palco</span></h3>
+          <h3><span lang="en">Works with Stage Manager</span><span lang="pt">Funciona com o Organizador Visual</span></h3>
           <p><span lang="en">Windows stop right before the strip of recent apps, so it stays visible. Windows parked in the strip are left alone.</span><span lang="pt">As janelas param logo antes da faixa de apps recentes, que continua visível. As janelas estacionadas na faixa não são mexidas.</span></p></div>
         <div class="card"><span class="k"><span lang="en">Layouts</span><span lang="pt">Layouts</span></span>
           <h3><span lang="en">Quick layouts with preview</span><span lang="pt">Layouts rápidos com prévia</span></h3>
@@ -340,7 +340,7 @@ const PLANO = {
           <p><span lang="en">Download the latest version and replace the app in Applications. Your saved workspaces stay where they are. macOS may ask for the window permission again.</span><span lang="pt">Baixe a versão mais recente e troque o app em Aplicativos. Os seus espaços salvos continuam no lugar. O macOS pode pedir de novo a permissão das janelas.</span></p></details>
         <details><summary><span lang="en">Is it really free?</span><span lang="pt">É grátis mesmo?</span></summary>
           <p><span lang="en">Yes. The code is under the MIT License, so you can use it, change it and share it. Support is optional and doesn't unlock anything.</span><span lang="pt">Sim. O código está sob a licença MIT: você pode usar, mudar e compartilhar. O apoio é opcional e não libera nada a mais.</span></p></details>
-        <details><summary><span lang="en">Does it work with Stage Manager?</span><span lang="pt">Funciona com o Organizador de Palco?</span></summary>
+        <details><summary><span lang="en">Does it work with Stage Manager?</span><span lang="pt">Funciona com o Organizador Visual?</span></summary>
           <p><span lang="en">Yes. Windows stop before the strip of recent apps, and opening a workspace brings its windows onto the same stage without hiding your other apps.</span><span lang="pt">Sim. As janelas param antes da faixa de apps recentes, e abrir um espaço junta as janelas dele no mesmo palco sem ocultar os outros apps.</span></p></details>
       </div>
     </section>
@@ -442,7 +442,7 @@ const PLANO = {
 
   const scenes = [
     { tab: t("Arrange", "Organizar"), k: "⌃⌥O", dur: 5600,
-      cap: t("⌃⌥O lays out the visible windows and stops right before the Stage Manager strip.", "⌃⌥O distribui as janelas visíveis e para logo antes da faixa do Organizador de Palco."),
+      cap: t("⌃⌥O lays out the visible windows and stops right before the Stage Manager strip.", "⌃⌥O distribui as janelas visíveis e para logo antes da faixa do Organizador Visual."),
       run: at => { apply("mess"); at(900, () => keys(kb("⌃⌥O"))); at(1300, () => { apply("main"); strip(true); }); at(2300, () => keys(null)); at(5000, () => strip(false)); } },
     { tab: t("Auto tiling", "Mosaico automático"), k: "", dur: 6200,
       cap: t("Automatic tiling: open or close a window and the grid adapts by itself.", "Mosaico automático: abra ou feche uma janela e a grade se ajusta sozinha."),
