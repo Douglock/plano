@@ -65,7 +65,7 @@ Também dá para ajudar de graça: deixe uma estrela, conte para alguém ou [rel
 
 <p align="center">
   <a href="https://donate.stripe.com/8x2eVc82S85N3B92Ax9Ve03"><img src="https://img.shields.io/badge/Apoiar_com_Pix-7c5cd6?style=for-the-badge&logo=stripe&logoColor=white" alt="Apoiar com Pix"></a>
-  <a href="https://x.com/odougsantana"><img src="https://img.shields.io/badge/Seguir_no_X-000000?style=for-the-badge&logo=x&logoColor=white" alt="Seguir no X"></a>
+  <a href="https://x.com/dougsanx"><img src="https://img.shields.io/badge/Seguir_no_X-000000?style=for-the-badge&logo=x&logoColor=white" alt="Seguir no X"></a>
   <a href="https://www.instagram.com/dougsan/"><img src="https://img.shields.io/badge/Seguir_no_Instagram-E4405F?style=for-the-badge&logo=instagram&logoColor=white" alt="Seguir no Instagram"></a>
 </p>
 

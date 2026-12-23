@@ -9,7 +9,7 @@ Something not working? [Open an issue](https://github.com/Douglock/plano/issues/
 - Star the repository, so more people find it.
 - Tell someone who fights with their windows every morning.
 - Report what breaks, or send an idea.
-- Follow Doug on [X](https://x.com/odougsantana) and [Instagram](https://www.instagram.com/dougsan/).
+- Follow Doug on [X](https://x.com/dougsanx) and [Instagram](https://www.instagram.com/dougsan/).
 
 ## Support Plano with any amount
 
