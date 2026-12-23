@@ -4,23 +4,18 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Plano — window layouts for Mac</title>
-<meta name="description" content="Plano arranges your Mac windows by itself and brings back whole workspaces with one shortcut. One-time purchase.">
+<meta name="description" content="Plano arranges your Mac windows by itself and brings back whole workspaces with one shortcut. Free and open source.">
 <meta property="og:title" content="Plano — window layouts for Mac">
-<meta property="og:description" content="Automatic tiling, saved workspaces and Stage Manager support. One-time purchase.">
+<meta property="og:description" content="Automatic tiling, saved workspaces and Stage Manager support. Free and open source.">
 <meta property="og:image" content="https://douglock.github.io/plano/og.png">
 <meta property="og:url" content="https://douglock.github.io/plano/">
 <meta name="twitter:image" content="https://douglock.github.io/plano/og.png">
 <meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="icon.png">
 <script>
-/* ───────── Configuração de venda: edite só aqui ───────── */
 const PLANO = {
-  checkout: "https://buy.stripe.com/00wfZgab099R0oX3EB9Ve00",             // link de pagamento do Stripe (um só: o Stripe mostra dólar ou real conforme o país)
-  priceUSD: "$9",
-  priceBRL: "R$ 39",
   version: "0.8.4",
-  refundDays: 0,            // dias de reembolso garantido (0 esconde a garantia)
-  support: ""               // e-mail de suporte (aparece no rodapé e nas perguntas quando preenchido)
+  support: ""               // e-mail de suporte (aparece no rodapé quando preenchido)
 };
 </script>
 <style>
@@ -168,8 +163,6 @@ const PLANO = {
   .pain .after { background: #ece6fb; border: 1px solid #d8ccf7; }
   .pain h3 { margin: 0 0 10px; font-size: 13px; letter-spacing: .08em; text-transform: uppercase; }
   .pain ul { margin: 0; padding-left: 18px; display: grid; gap: 6px; font-size: 15.5px; }
-  .guarantee { display: none; margin-top: 12px; font-size: 13.5px; color: #d9d2f1; }
-  .guarantee.on { display: block; }
   .sticky { position: fixed; left: 50%; bottom: 18px; transform: translate(-50%, 140%); display: flex; align-items: center; gap: 14px; padding: 10px 10px 10px 18px; border-radius: 16px;
             background: rgba(36,31,61,.92); backdrop-filter: blur(12px); color: #fff; box-shadow: 0 18px 40px -16px rgba(0,0,0,.6); transition: transform .35s ease; z-index: 10; white-space: nowrap; }
   .sticky.show { transform: translate(-50%, 0); }
@@ -205,12 +198,12 @@ const PLANO = {
         <span lang="pt">O Plano organiza as janelas do Mac sozinho e traz de volta um espaço de trabalho inteiro com um atalho. Fica na barra de menus.</span>
       </p>
       <div class="buy">
-        <a class="btn primary" data-buy="usd" lang="en" href="#">Buy Plano <small data-price="usd"></small></a>
-        <a class="btn primary" data-buy="brl" lang="pt" href="#">Comprar o Plano <small data-price="brl"></small></a>
+        <a class="btn primary" lang="en" href="https://github.com/Douglock/plano">Get Plano on GitHub</a>
+        <a class="btn primary" lang="pt" href="https://github.com/Douglock/plano/blob/main/README.pt-BR.md">Ver o Plano no GitHub</a>
       </div>
       <p class="fine">
-        <span lang="en">One-time purchase · macOS 14 or later · Apple Silicon and Intel</span>
-        <span lang="pt">Pagamento único · macOS 14 ou posterior · Apple Silicon e Intel</span>
+        <span lang="en">Free and open source · macOS 14 or later · Apple Silicon and Intel</span>
+        <span lang="pt">Grátis e de código aberto · macOS 14 ou posterior · Apple Silicon e Intel</span>
       </p>
 
       <figure>
@@ -250,7 +243,7 @@ const PLANO = {
     <section>
       <h2><span lang="en">Set up in a minute.</span><span lang="pt">Pronto em um minuto.</span></h2>
       <div class="steps" style="margin-top:24px">
-        <div class="step"><h3><span lang="en">Install</span><span lang="pt">Instale</span></h3><p><span lang="en">Drag Plano to Applications and allow it to arrange windows.</span><span lang="pt">Arraste o Plano para Aplicativos e permita que ele organize as janelas.</span></p></div>
+        <div class="step"><h3><span lang="en">Install</span><span lang="pt">Instale</span></h3><p><span lang="en">Build it with one command, drag it to Applications and allow it to arrange windows.</span><span lang="pt">Compile com um comando, arraste para Aplicativos e permita que ele organize as janelas.</span></p></div>
         <div class="step"><h3><span lang="en">Arrange</span><span lang="pt">Organize</span></h3><p><span lang="en">Press ⌃⌥O, or turn on automatic tiling and forget about it.</span><span lang="pt">Pressione ⌃⌥O, ou ligue o mosaico automático e esqueça.</span></p></div>
         <div class="step"><h3><span lang="en">Save</span><span lang="pt">Salve</span></h3><p><span lang="en">Name the setup as a workspace and bring it back with ⌃⌥1.</span><span lang="pt">Dê nome à arrumação como um espaço e traga de volta com ⌃⌥1.</span></p></div>
       </div>
@@ -284,38 +277,37 @@ const PLANO = {
       </div>
     </section>
 
-    <div class="price" id="buy">
+    <div class="price" id="get">
       <div>
-        <h2><span lang="en">Pay once. It's yours.</span><span lang="pt">Pague uma vez. É seu.</span></h2>
+        <h2><span lang="en">Free and open source.</span><span lang="pt">Grátis e de código aberto.</span></h2>
         <ul lang="en">
           <li>No subscription, no account</li>
-          <li>Updates delivered inside the app</li>
+          <li>Every line of code is public</li>
           <li>English and Portuguese</li>
           <li>Your workspaces stay on your Mac</li>
         </ul>
         <ul lang="pt">
           <li>Sem assinatura, sem conta</li>
-          <li>Atualizações entregues dentro do app</li>
+          <li>Todo o código é público</li>
           <li>Português e inglês</li>
           <li>Seus espaços ficam no seu Mac</li>
         </ul>
       </div>
       <div class="tag">
-        <div class="amount" lang="en" data-price="usd"></div>
-        <div class="amount" lang="pt" data-price="brl"></div>
-        <p><span lang="en">one-time purchase</span><span lang="pt">pagamento único</span></p>
-        <a class="btn primary" data-buy="usd" lang="en" href="#">Buy with card</a>
-        <a class="btn primary" data-buy="brl" lang="pt" href="#">Comprar agora</a>
-        <div class="guarantee" id="guarantee"></div>
-        <div class="fine"><span lang="en">Secure checkout by Stripe. The download link opens right after payment.</span><span lang="pt">Pagamento seguro pelo Stripe. O link de download abre logo após o pagamento.</span></div>
+        <div class="amount" lang="en">Free</div>
+        <div class="amount" lang="pt">Grátis</div>
+        <p><span lang="en">MIT License</span><span lang="pt">licença MIT</span></p>
+        <a class="btn primary" lang="en" href="https://github.com/Douglock/plano#install">Build it on your Mac</a>
+        <a class="btn primary" lang="pt" href="https://github.com/Douglock/plano/blob/main/README.pt-BR.md#instalar">Compilar no seu Mac</a>
+        <div class="fine"><span lang="en">There is no ready-made download yet. The guide on GitHub takes you through it.</span><span lang="pt">Ainda não há um download pronto. O guia no GitHub mostra o passo a passo.</span></div>
       </div>
     </div>
 
     <section class="open" id="support-plano">
-      <h2><span lang="en">Plano is open source.</span><span lang="pt">O Plano tem código aberto.</span></h2>
-      <p class="sub"><span lang="en">Read the code, build it yourself or suggest a change. If Plano saves you time, you can support it with any amount.</span><span lang="pt">Leia o código, compile você mesmo ou sugira uma mudança. Se o Plano poupa o seu tempo, você pode apoiar com qualquer valor.</span></p>
+      <h2><span lang="en">Support Plano.</span><span lang="pt">Apoie o Plano.</span></h2>
+      <p class="sub"><span lang="en">If Plano saves you time, you can support its development with any amount. A star on GitHub helps too.</span><span lang="pt">Se o Plano poupa o seu tempo, você pode apoiar o desenvolvimento com qualquer valor. Uma estrela no GitHub também ajuda.</span></p>
       <div class="buy">
-        <a class="btn soft" href="https://github.com/Douglock/plano"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg><span lang="en">View on GitHub</span><span lang="pt">Ver no GitHub</span></a>
+        <a class="btn soft" href="https://github.com/Douglock/plano"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8Z"/></svg><span lang="en">Star on GitHub</span><span lang="pt">Dar uma estrela</span></a>
         <a class="btn soft" lang="en" href="https://donate.stripe.com/fZuaEW96W99R6Nl6QN9Ve02">Support Plano</a>
         <a class="btn soft" lang="pt" href="https://donate.stripe.com/dRm4gy0AqadV7Rpgrn9Ve01">Apoiar com Pix</a>
       </div>
@@ -336,11 +328,11 @@ const PLANO = {
         <details><summary><span lang="en">What data does Plano keep?</span><span lang="pt">Que dados o Plano guarda?</span></summary>
           <p><span lang="en">Your saved workspaces and a local recovery log, which can include app names and window titles. They stay in your Mac's Library folder and are never sent anywhere.</span><span lang="pt">Seus espaços salvos e um registro local de recuperação, que pode incluir nomes de apps e títulos de janelas. Ficam na pasta Biblioteca do seu Mac e não são enviados a lugar nenhum.</span></p></details>
         <details><summary><span lang="en">Is it on the Mac App Store?</span><span lang="pt">Está na Mac App Store?</span></summary>
-          <p><span lang="en">No. Plano is sold here and delivered as a direct download, signed and notarized by Apple.</span><span lang="pt">Não. O Plano é vendido aqui e entregue por download direto, assinado e notarizado pela Apple.</span></p></details>
+          <p><span lang="en">No. Plano is on GitHub, and for now you build it on your own Mac.</span><span lang="pt">Não. O Plano está no GitHub, e por enquanto você compila no seu próprio Mac.</span></p></details>
         <details><summary><span lang="en">How do updates work?</span><span lang="pt">Como funcionam as atualizações?</span></summary>
-          <p><span lang="en">Choose “Check for updates” in the Plano menu. New versions download and install inside the app.</span><span lang="pt">Escolha “Buscar atualizações” no menu do Plano. As novas versões são baixadas e instaladas dentro do app.</span></p></details>
-        <details><summary><span lang="en">Which currency will I pay in?</span><span lang="pt">Em que moeda eu pago?</span></summary>
-          <p><span lang="en">US dollars ($9). Buyers in Brazil see the price in reais (R$ 39) at checkout.</span><span lang="pt">Em dólar (US$ 9). Quem compra do Brasil vê o preço em reais (R$ 39) no pagamento.</span></p></details>
+          <p><span lang="en">Get the latest code from GitHub and build it again. Your saved workspaces stay where they are.</span><span lang="pt">Baixe o código mais recente do GitHub e compile de novo. Os seus espaços salvos continuam no lugar.</span></p></details>
+        <details><summary><span lang="en">Is it really free?</span><span lang="pt">É grátis mesmo?</span></summary>
+          <p><span lang="en">Yes. The code is under the MIT License, so you can use it, change it and share it. Support is optional and doesn't unlock anything.</span><span lang="pt">Sim. O código está sob a licença MIT: você pode usar, mudar e compartilhar. O apoio é opcional e não libera nada a mais.</span></p></details>
         <details><summary><span lang="en">Does it work with Stage Manager?</span><span lang="pt">Funciona com o Organizador de Palco?</span></summary>
           <p><span lang="en">Yes. Windows stop before the strip of recent apps, and opening a workspace brings its windows onto the same stage without hiding your other apps.</span><span lang="pt">Sim. As janelas param antes da faixa de apps recentes, e abrir um espaço junta as janelas dele no mesmo palco sem ocultar os outros apps.</span></p></details>
       </div>
@@ -348,8 +340,8 @@ const PLANO = {
   </main>
 
   <div class="sticky" id="sticky" aria-hidden="true">
-    <img src="icon.png" alt=""><span><b>Plano</b> · <span lang="en" data-price="usd"></span><span lang="pt" data-price="brl"></span></span>
-    <a class="btn" data-buy href="#" tabindex="-1"><span lang="en">Buy</span><span lang="pt">Comprar</span></a>
+    <img src="icon.png" alt=""><span><b>Plano</b> · <span lang="en">Free</span><span lang="pt">Grátis</span></span>
+    <a class="btn" href="https://github.com/Douglock/plano" tabindex="-1">GitHub</a>
   </div>
 
   <footer>
@@ -370,18 +362,9 @@ const PLANO = {
   setLang(saved === "pt" ? "pt" : "en");   // inglês é o padrão; português só pelo botão PT
   document.querySelectorAll("[data-set]").forEach(b => b.addEventListener("click", () => setLang(b.dataset.set)));
 
-  document.querySelectorAll('[data-price="usd"]').forEach(e => e.textContent = PLANO.priceUSD);
-  document.querySelectorAll('[data-price="brl"]').forEach(e => e.textContent = PLANO.priceBRL);
-  document.querySelectorAll("[data-buy]").forEach(a => {
-    if (PLANO.checkout) a.href = PLANO.checkout; else a.setAttribute("aria-disabled", "true");
-  });
-  if (PLANO.refundDays > 0) {
-    const g = document.getElementById("guarantee"); g.classList.add("on");
-    g.innerHTML = `<span lang="en">${PLANO.refundDays}-day money-back guarantee.</span><span lang="pt">Reembolso garantido em ${PLANO.refundDays} dias.</span>`;
-  }
-  // Barra de compra fixa depois que o botão do topo sai da tela.
+  // Barra fixa depois que o botão do topo sai da tela.
   const sticky = document.getElementById("sticky"), hero = document.querySelector(".buy");
-  const priceCard = document.getElementById("buy");
+  const priceCard = document.getElementById("get");
   const syncSticky = () => {
     const r = priceCard.getBoundingClientRect();
     const show = hero.getBoundingClientRect().bottom < 0 && !(r.top < innerHeight && r.bottom > 0);
