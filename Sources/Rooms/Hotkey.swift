@@ -34,6 +34,8 @@ struct Shortcut: Equatable, Sendable {
     static let controlOptionP = Shortcut(id: "control-option-p", keyCode: UInt32(kVK_ANSI_P), modifiers: UInt32(controlKey | optionKey), label: "⌃⌥ P")
     /// Arranges the desk with the layout chosen for that many windows.
     static let arrangeDefault = Shortcut(id: "arrange", keyCode: UInt32(kVK_ANSI_O), modifiers: UInt32(controlKey | optionKey), label: "⌃⌥ O", menuKey: "o")
+    /// Turns the scrolling strip on and off.
+    static let stripToggle = Shortcut(id: "strip-toggle", keyCode: UInt32(kVK_ANSI_0), modifiers: UInt32(controlKey | optionKey), label: "⌃⌥ 0", menuKey: "0")
     static let all = [controlOptionP, optionSpace, controlOptionSpace, controlOptionR]
     static func named(_ id: String?) -> Shortcut { all.first { $0.id == id } ?? controlOptionP }
 
@@ -91,6 +93,13 @@ final class HotkeyCenter {
     /// Snapping keys, with their index in the list given to `registerSnapKeys`.
     var onSnapKey: ((Int) -> Void)?
     private var snapRefs: [EventHotKeyRef] = []
+    /// The scrolling strip: its switch, and its keys while it's on (index in the list
+    /// given to `registerStripKeys`).
+    var onStripToggle: (() -> Void)?
+    var onStripKey: ((Int) -> Void)?
+    private var stripToggleRef: EventHotKeyRef?
+    private var stripRefs: [EventHotKeyRef] = []
+    private var stripKeys: [Shortcut] = []
     private(set) var current: Shortcut?
 
     private var paletteRef: EventHotKeyRef?
@@ -129,11 +138,17 @@ final class HotkeyCenter {
         if let arrangeRef { UnregisterEventHotKey(arrangeRef) }
         paletteRef = nil
         arrangeRef = nil
+        if let stripToggleRef { UnregisterEventHotKey(stripToggleRef) }
+        stripToggleRef = nil
+        stripRefs.forEach { UnregisterEventHotKey($0) }
+        stripRefs = []
     }
 
     func resumeAfterRecording() {
         if paletteRef == nil, let current { paletteRef = add(current, id: 1) }
         if arrangeRef == nil, let currentArrange { arrangeRef = add(currentArrange, id: 2) }
+        if stripToggleRef == nil { stripToggleRef = add(.stripToggle, id: 3) }
+        if stripRefs.isEmpty { registerStripKeys(stripKeys) }
     }
 
     /// Registers ⌃⌥n for each digit given; returns the digits macOS refused.
@@ -156,6 +171,23 @@ final class HotkeyCenter {
         var refused: [String] = []
         for (i, s) in shortcuts.enumerated() {
             if let ref = add(s, id: UInt32(200 + i)) { snapRefs.append(ref) } else { refused.append(s.label) }
+        }
+        return refused
+    }
+
+    func registerStripToggle() {
+        if stripToggleRef == nil { stripToggleRef = add(.stripToggle, id: 3) }
+    }
+
+    /// Registers the strip's keys (or none); returns the labels macOS refused.
+    @discardableResult
+    func registerStripKeys(_ shortcuts: [Shortcut]) -> [String] {
+        stripRefs.forEach { UnregisterEventHotKey($0) }
+        stripRefs = []
+        stripKeys = shortcuts
+        var refused: [String] = []
+        for (i, s) in shortcuts.enumerated() {
+            if let ref = add(s, id: UInt32(300 + i)) { stripRefs.append(ref) } else { refused.append(s.label) }
         }
         return refused
     }
@@ -183,6 +215,8 @@ final class HotkeyCenter {
             MainActor.assumeIsolated {
                 if id == 1 { HotkeyCenter.shared.onPress?() }
                 else if id == 2 { HotkeyCenter.shared.onArrangeKey?() }
+                else if id == 3 { HotkeyCenter.shared.onStripToggle?() }
+                else if (300...399).contains(id) { HotkeyCenter.shared.onStripKey?(Int(id) - 300) }
                 else if (101...109).contains(id) { HotkeyCenter.shared.onRoomKey?(Int(id) - 100) }
                 else if (200...299).contains(id) { HotkeyCenter.shared.onSnapKey?(Int(id) - 200) }
             }

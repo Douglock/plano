@@ -12,13 +12,30 @@ final class SettingsWindow {
         let arrangeShortcut: Shortcut
         /// For 2, 3, and 4 or more windows.
         let defaultLayouts: [LayoutKind]
-        let automaticTiling: Bool
+        let opening: Opening
+        let newColumnShare: Double
+        /// Fingers of the bare swipe that moves the strip; 0 when it's off.
+        let stripFingers: Int
+        let stripSideWheel: Bool
+        let stripPausesStageManager: Bool
         let snapKeys: Bool
         let respectsStageManager: Bool
     }
 
+    /// What Plano does with the windows on your desk as they open and close.
+    enum Opening: CaseIterable {
+        case nothing, tiling, strip
+        var title: String {
+            switch self {
+            case .nothing: L("Nada, ficam onde estão", "Nothing, they stay where they are")
+            case .tiling: L("Mosaico: todas cabem na tela", "Tiling: they all fit the screen")
+            case .strip: L("Faixa: cada uma na sua largura", "Strip: each keeps its own width")
+            }
+        }
+    }
+
     enum Change {
-        case language(InterfaceLanguage), login(Bool), dock(Bool), spaceName(Bool), shortcut(Shortcut), arrangeShortcut(Shortcut), recording(Bool), defaultLayout(Int, LayoutKind), tiling(Bool), snapKeys(Bool), stageManager(Bool)
+        case language(InterfaceLanguage), login(Bool), dock(Bool), spaceName(Bool), shortcut(Shortcut), arrangeShortcut(Shortcut), recording(Bool), defaultLayout(Int, LayoutKind), opening(Opening), newColumnShare(Double), stripFingers(Int), stripSideWheel(Bool), stripPausesStageManager(Bool), stripShortcut(StripCommand, Shortcut?), resetStripShortcuts, snapKeys(Bool), stageManager(Bool)
     }
 
     var onChange: (Change) -> Void = { _ in }
@@ -32,9 +49,18 @@ final class SettingsWindow {
     /// What ⌃⌥O does with 2, 3, and 4 or more windows.
     private let layoutPickers = [NSPopUpButton(), NSPopUpButton(), NSPopUpButton()]
     private static let layoutChoices: [[LayoutKind]] = [[.columns, .rows], [.focus, .columns, .rows], [.grid, .focus, .columns]]
-    private let tile = NSButton(checkboxWithTitle: L("Mosaico automático", "Automatic Tiling"), target: nil, action: nil)
+    private let opening = NSPopUpButton()
+    private let newWidth = NSPopUpButton()
+    private let fingers = NSPopUpButton()
+    private let sideWheel = NSButton(checkboxWithTitle: L("Rolar com a roda lateral do mouse", "Scroll with the mouse's side wheel"), target: nil, action: nil)
+    private let pauseStage = NSButton(checkboxWithTitle: L("Pausar o Organizador Visual enquanto a faixa estiver ligada", "Pause Stage Manager while the strip is on"), target: nil, action: nil)
+    private let resetKeys = NSButton(title: L("Restaurar atalhos da faixa", "Restore Strip Shortcuts"), target: nil, action: nil)
+    private var stripRecorders: [(command: StripCommand, recorder: ShortcutRecorder)] = []
+    private let tabs = NSSegmentedControl(labels: [L("Geral", "General"), L("Janelas", "Windows"), L("Faixa", "Strip"), L("Atalhos", "Shortcuts")],
+                                          trackingMode: .selectOne, target: nil, action: nil)
+    private var pages: [NSView] = []
     private let snap = NSButton(checkboxWithTitle: L("Atalhos para ajustar janelas", "Window arrangement shortcuts"), target: nil, action: nil)
-    private let stage = NSButton(checkboxWithTitle: L("Deixar livre a faixa do Organizador de Palco", "Keep the Stage Manager strip uncovered"), target: nil, action: nil)
+    private let stage = NSButton(checkboxWithTitle: L("Deixar livre a lateral do Organizador Visual", "Keep the Stage Manager strip uncovered"), target: nil, action: nil)
 
     func show(_ state: State) {
         let existing = window
@@ -57,7 +83,12 @@ final class SettingsWindow {
         for (i, picker) in layoutPickers.enumerated() where state.defaultLayouts.indices.contains(i) {
             picker.selectItem(at: Self.layoutChoices[i].firstIndex(of: state.defaultLayouts[i]) ?? 0)
         }
-        tile.state = state.automaticTiling ? .on : .off
+        opening.selectItem(at: Opening.allCases.firstIndex(of: state.opening) ?? 0)
+        newWidth.selectItem(at: ScrollStrip.shares.firstIndex { abs($0 - state.newColumnShare) < 0.01 } ?? 2)
+        fingers.selectItem(at: max(0, state.stripFingers - 2))
+        sideWheel.state = state.stripSideWheel ? .on : .off
+        pauseStage.state = state.stripPausesStageManager ? .on : .off
+        for (command, recorder) in stripRecorders { recorder.shortcut = command.shortcut }
         snap.state = state.snapKeys ? .on : .off
         stage.state = state.respectsStageManager ? .on : .off
     }
@@ -75,7 +106,18 @@ final class SettingsWindow {
                 i == 0 && kind == .columns ? L("Lado a lado", "Side by side") : kind.localizedTitle
             })
         }
-        for control in [language, placement, menuName, login, tile, snap, stage] + layoutPickers {
+        opening.addItems(withTitles: Opening.allCases.map(\.title))
+        newWidth.addItems(withTitles: ScrollStrip.shares.map(StripCommand.widthTitle))
+        fingers.addItems(withTitles: [L("Desligado", "Off"), L("Três dedos", "Three fingers"), L("Quatro dedos", "Four fingers")])
+        stripRecorders = StripCommand.withKeys.map { command in
+            let recorder = ShortcutRecorder()
+            recorder.emptyTitle = L("Sem atalho", "No shortcut")
+            recorder.onRecord = { [weak self] in self?.onChange(.stripShortcut(command, $0)) }
+            recorder.onClear = { [weak self] in self?.onChange(.stripShortcut(command, nil)) }
+            recorder.onRecordingChange = { [weak self] in self?.onChange(.recording($0)) }
+            return (command, recorder)
+        }
+        for control in [language, placement, menuName, login, opening, newWidth, fingers, sideWheel, pauseStage, resetKeys, snap, stage] + layoutPickers {
             control.target = self
             control.action = #selector(change(_:))
         }
@@ -110,22 +152,88 @@ final class SettingsWindow {
             row(L("Com 3 janelas", "With 3 windows"), control: layoutPickers[1]),
             row(L("Com 4 ou mais", "With 4 or more"), control: layoutPickers[2]),
         ])
-        let windows = group(L("Janelas", "Windows"), [
-            tile, snap, stage,
-            note(L("Com o Organizador de Palco ligado e os apps recentes à mostra, as janelas param antes da faixa lateral.", "With Stage Manager on and recent apps showing, windows stop before the side strip.")),
+        let onOpen = group(L("Quando uma janela abre", "When a window opens"), [
+            row(L("O Plano faz", "Plano does"), control: opening),
+            note(L("No mosaico, as outras encolhem para dar lugar. Na faixa, nenhuma muda de tamanho: a nova entra ao lado e a mesa rola.", "With tiling, the others shrink to make room. On the strip nothing changes size: the new one goes beside, and the desktop scrolls.")),
         ])
-        let content = vertical([header, appearance, keyboard, arrange, windows], spacing: 18)
-        content.edgeInsets = NSEdgeInsets(top: 22, left: 26, bottom: 24, right: 26)
-        for view in [appearance, keyboard, arrange, windows] {
-            view.widthAnchor.constraint(equalTo: content.widthAnchor, constant: -52).isActive = true
+        let windows = group(L("Janelas", "Windows"), [
+            snap, stage,
+            note(L("Com o Organizador Visual ligado e os apps recentes à mostra, as janelas param antes das miniaturas.", "With Stage Manager on and recent apps showing, windows stop before the side strip.")),
+        ])
+        let strip = group(L("Faixa de janelas", "Window strip"), [
+            row(L("Largura de uma janela nova", "Width of a new window"), control: newWidth),
+            row(L("Mover com os dedos, sem tecla", "Swipe with bare fingers"), control: fingers),
+            sideWheel,
+            note(L("Segure ⇧ para a roda lateral rolar o conteúdo do app. Sobre a faixa, os dedos escolhidos deixam de trocar de tela cheia.", "Hold ⇧ to have the side wheel scroll the app's content. Over the strip, the chosen fingers no longer switch full-screen apps.")),
+            pauseStage,
+            note(L("Com os dois ligados, cada janela nova abre num palco separado, e a faixa rola só as janelas do palco atual.", "With both on, every new window opens on a stage of its own, and the strip scrolls only the current stage's windows.")),
+            note(L("⌃⌥0 liga e desliga a faixa. Com ⌥, dois dedos no trackpad ou a roda comum do mouse também andam por ela.", "⌃⌥0 turns the strip on and off. With ⌥, two fingers on the trackpad or the main mouse wheel move along it too.")),
+            note(L("Arraste uma janela pelo título para mudá-la de lugar, ou solte sobre o meio de outra para empilhar. Ao desligar, cada janela volta para onde estava.", "Drag a window by its title to move it along, or drop it on the middle of another to stack them. When you turn the strip off, every window goes back to where it was.")),
+        ])
+        let stripKeys = group(L("Atalhos da faixa", "Strip shortcuts"), [
+            note(L("Valem só com a faixa ligada. Clique e pressione a nova combinação; Delete deixa o comando sem atalho.", "They work only while the strip is on. Click and press the new combination; Delete leaves the command without one.")),
+            shortcutList(),
+            resetKeys,
+        ])
+        pages = [[appearance, keyboard], [onOpen, arrange, windows], [strip], [stripKeys]].map { groups in
+            let page = vertical(groups, spacing: 22)
+            for view in groups { view.widthAnchor.constraint(equalTo: page.widthAnchor).isActive = true }
+            return page
         }
+        tabs.selectedSegment = 0
+        tabs.target = self
+        tabs.action = #selector(changeTab)
+        let content = vertical([header, tabs] + pages, spacing: 18)
+        content.edgeInsets = NSEdgeInsets(top: 22, left: 26, bottom: 24, right: 26)
+        content.setCustomSpacing(20, after: tabs)
+        for view in [tabs] + pages { view.widthAnchor.constraint(equalTo: content.widthAnchor, constant: -52).isActive = true }
+        content.widthAnchor.constraint(equalToConstant: 520).isActive = true
 
-        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 506, height: 670),
+        let window = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 520, height: 520),
                               styleMask: [.titled, .closable, .miniaturizable], backing: .buffered, defer: false)
         window.title = L("Configurações do Plano", "Plano Settings")
         window.isReleasedWhenClosed = false
         window.contentView = content
+        self.window = window
+        changeTab()
         return window
+    }
+
+    #if DEBUG
+    func showPage(_ index: Int) { tabs.selectedSegment = index; changeTab() }
+    #endif
+
+    /// Shows one page; the window takes its height and keeps its top edge in place.
+    @objc private func changeTab() {
+        for (i, page) in pages.enumerated() { page.isHidden = i != tabs.selectedSegment }
+        guard let window, let content = window.contentView else { return }
+        content.layoutSubtreeIfNeeded()
+        let size = window.frameRect(forContentRect: CGRect(origin: .zero, size: content.fittingSize)).size
+        window.setFrame(CGRect(x: window.frame.minX, y: window.frame.maxY - size.height, width: size.width, height: size.height), display: true)
+    }
+
+    private func shortcutList() -> NSScrollView {
+        let list = vertical(stripRecorders.map { row($0.command.title, control: $0.recorder) }, spacing: 6)
+        list.edgeInsets = NSEdgeInsets(top: 2, left: 0, bottom: 2, right: 16)
+        list.translatesAutoresizingMaskIntoConstraints = false
+        let scroll = NSScrollView()
+        scroll.drawsBackground = false
+        scroll.hasVerticalScroller = true
+        let clip = TopClipView()
+        clip.drawsBackground = false
+        scroll.contentView = clip
+        scroll.documentView = list
+        NSLayoutConstraint.activate([
+            list.widthAnchor.constraint(equalTo: clip.widthAnchor),
+            scroll.heightAnchor.constraint(equalToConstant: 380),
+            scroll.widthAnchor.constraint(equalToConstant: 468),
+        ])
+        for view in list.arrangedSubviews { view.widthAnchor.constraint(equalTo: list.widthAnchor, constant: -16).isActive = true }
+        return scroll
+    }
+
+    private final class TopClipView: NSClipView {
+        override var isFlipped: Bool { true }
     }
 
     private func vertical(_ views: [NSView], spacing: CGFloat) -> NSStackView {
@@ -152,7 +260,7 @@ final class SettingsWindow {
         let label = NSTextField(wrappingLabelWithString: text)
         label.font = .systemFont(ofSize: 11)
         label.textColor = .secondaryLabelColor
-        label.preferredMaxLayoutWidth = 454
+        label.preferredMaxLayoutWidth = 468
         return label
     }
 
@@ -178,7 +286,18 @@ final class SettingsWindow {
             let i = layoutPickers.firstIndex(of: picker) ?? 0
             let choices = Self.layoutChoices[i]
             if choices.indices.contains(picker.indexOfSelectedItem) { onChange(.defaultLayout(i + 2, choices[picker.indexOfSelectedItem])) }
-        case tile: onChange(.tiling(tile.state == .on))
+        case opening:
+            let i = opening.indexOfSelectedItem
+            if Opening.allCases.indices.contains(i) { onChange(.opening(Opening.allCases[i])) }
+        case newWidth:
+            let i = newWidth.indexOfSelectedItem
+            if ScrollStrip.shares.indices.contains(i) { onChange(.newColumnShare(ScrollStrip.shares[i])) }
+        case fingers:
+            let i = fingers.indexOfSelectedItem
+            onChange(.stripFingers(i == 0 ? 0 : i + 2))
+        case sideWheel: onChange(.stripSideWheel(sideWheel.state == .on))
+        case pauseStage: onChange(.stripPausesStageManager(pauseStage.state == .on))
+        case resetKeys: onChange(.resetStripShortcuts)
         case snap: onChange(.snapKeys(snap.state == .on))
         case stage: onChange(.stageManager(stage.state == .on))
         default: break
@@ -189,7 +308,10 @@ final class SettingsWindow {
 /// A button that shows a shortcut; click it and press the new one.
 @MainActor
 final class ShortcutRecorder: NSButton {
-    var shortcut: Shortcut? { didSet { if monitor == nil { title = shortcut?.label ?? "" } } }
+    var shortcut: Shortcut? { didSet { if monitor == nil { title = shortcut?.label ?? emptyTitle } } }
+    var emptyTitle = ""
+    /// Set when the command can go without a shortcut; Delete then clears it.
+    var onClear: (() -> Void)?
     var onRecord: (Shortcut) -> Void = { _ in }
     var onRecordingChange: (Bool) -> Void = { _ in }
     private var monitor: Any?
@@ -219,6 +341,7 @@ final class ShortcutRecorder: NSButton {
 
     private func pressed(_ code: UInt16, _ flags: NSEvent.ModifierFlags, _ characters: String) {
         if code == 53 { stop(); return }   // Esc
+        if let onClear, code == 51 || code == 117, flags.intersection([.control, .option, .command, .shift]).isEmpty { stop(); onClear(); return }
         guard let recorded = Shortcut(keyCode: code, flags: flags, characters: characters) else { NSSound.beep(); return }
         stop()
         onRecord(recorded)
@@ -228,7 +351,7 @@ final class ShortcutRecorder: NSButton {
         if let monitor { NSEvent.removeMonitor(monitor) }
         monitor = nil
         onRecordingChange(false)
-        title = shortcut?.label ?? ""
+        title = shortcut?.label ?? emptyTitle
     }
 
     /// Closing Settings mid-recording must not leave the shortcuts switched off.

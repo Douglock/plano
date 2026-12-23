@@ -1,0 +1,286 @@
+import CoreGraphics
+import Testing
+@testable import RoomsCore
+
+private let area = CGRect(x: 0, y: 30, width: 1512, height: 900)
+private let space = ScrollStrip.Space(area: area)
+
+private func strip(_ ids: [UInt32], share: Double = 0.5) -> ScrollStrip {
+    var strip = ScrollStrip()
+    strip.sync(present: ids, newShare: share)
+    strip.reveal(in: space)
+    return strip
+}
+
+@Test func openingAWindowNeverResizesTheOthers() {
+    var s = strip([1, 2, 3])
+    let before = s.frames(in: space)
+    s.setFocus(1)
+    s.sync(present: [1, 2, 3, 4])
+    let after = s.frames(in: space)
+    #expect(s.shown.map(\.windows) == [[1], [4], [2], [3]])
+    for id: UInt32 in [1, 2, 3] { #expect(before[id]?.size == after[id]?.size) }
+}
+
+@Test func twoHalvesAndThreeThirdsFillTheDisplayExactly() {
+    for (ids, share) in [([1, 2] as [UInt32], 0.5), ([1, 2, 3], 1.0 / 3)] {
+        let frames = strip(ids, share: share).frames(in: space).values.sorted { $0.minX < $1.minX }
+        #expect(abs(frames.first!.minX - space.view.minX) <= 1)
+        #expect(abs(frames.last!.maxX - space.view.maxX) <= 2)
+        #expect(Tiler.isClean(Array(frames), in: area))
+    }
+}
+
+@Test func focusScrollsOnlyAsFarAsNeeded() {
+    var s = strip([1, 2, 3, 4])
+    #expect(s.offset == 0)
+    s.focusColumn(by: 1)
+    s.reveal(in: space)
+    #expect(s.offset == 0)
+    s.focusColumn(by: 1)
+    s.reveal(in: space)
+    let frame = s.frames(in: space)[3]!
+    #expect(abs(frame.maxX - space.view.maxX) <= 1)
+    let done1 = s.focusColumn(at: 3)
+    #expect(done1)
+    let done2 = s.focusColumn(by: 1)
+    #expect(!done2)
+    let done3 = s.focusColumn(at: 0)
+    #expect(done3)
+    s.reveal(in: space)
+    #expect(s.offset == 0)
+}
+
+@Test func aShortStripSitsInTheMiddle() {
+    let frame = strip([1]).frames(in: space)[1]!
+    #expect(abs(frame.midX - space.view.midX) <= 1)
+}
+
+@Test func closingAWindowClosesTheGapAndFocusesTheNeighbour() {
+    var s = strip([1, 2, 3])
+    s.setFocus(2)
+    s.remove(2)
+    #expect(s.shown.map(\.windows) == [[1], [3]])
+    #expect(s.focus == 3)
+}
+
+@Test func aWindowThatGoesAwayComesBackToItsPlace() {
+    var s = strip([1, 2, 3])
+    s.setFocus(2)
+    s.setShare(2.0 / 3)
+    s.sync(present: [1, 3])
+    #expect(s.windows == [1, 3])
+    s.sync(present: [3, 1, 2])
+    #expect(s.windows == [1, 2, 3])
+    #expect(s.shown[1].share == 2.0 / 3)
+    s.sync(present: [1, 3], existing: [1, 3])
+    #expect(!s.contains(2))
+}
+
+@Test func widthsCycleAndFullComesBack() {
+    var s = strip([1, 2])
+    s.cycleShare()
+    #expect(s.shown[0].share == 2.0 / 3)
+    s.cycleShare()
+    #expect(s.shown[0].share == 1)
+    s.cycleShare()
+    #expect(s.shown[0].share == 1.0 / 3)
+    s.cycleShare(by: -1)
+    #expect(s.shown[0].share == 1)
+    s.setShare(0.4)
+    s.toggleFull()
+    #expect(s.shown[0].share == 1)
+    s.toggleFull()
+    #expect(s.shown[0].share == 0.4)
+}
+
+@Test func stackingSplitsTheHeightAndUnstackingUndoesIt() {
+    var s = strip([1, 2, 3])
+    s.setFocus(2)
+    let done4 = s.stack()
+    #expect(done4)
+    #expect(s.shown.map(\.windows) == [[1, 2], [3]])
+    let frames = s.frames(in: space)
+    #expect(frames[1]!.minX == frames[2]!.minX)
+    #expect(frames[1]!.maxY + Tiler.gap == frames[2]!.minY)
+    #expect(abs(frames[2]!.maxY - space.view.maxY) <= 1)
+    let done5 = s.focusWindow(by: -1)
+    #expect(done5 && s.focus == 1)
+    let done6 = s.focusWindow(by: -1)
+    #expect(!done6)
+    s.setFocus(2)
+    let done7 = s.unstack()
+    #expect(done7)
+    #expect(s.shown.map(\.windows) == [[1], [2], [3]])
+    let done8 = s.unstack()
+    #expect(!done8)
+}
+
+@Test func theFirstColumnStacksToTheRight() {
+    var s = strip([1, 2])
+    let done9 = s.stack()
+    #expect(done9)
+    #expect(s.shown.map(\.windows) == [[2, 1]])
+    let done10 = s.stack()
+    #expect(!done10)
+}
+
+@Test func tabsShareOneFrameUnderTheBar() {
+    var s = strip([1, 2, 3])
+    s.setFocus(2)
+    s.stack()
+    let done11 = s.toggleTabs()
+    #expect(done11)
+    let frames = s.frames(in: space)
+    #expect(frames[1] == frames[2])
+    let bar = s.tabBars(in: space)[0]
+    #expect(bar.windows == [1, 2] && bar.active == 2)
+    #expect(bar.frame.maxY <= frames[1]!.minY)
+    let done12 = s.focusWindow(by: 1)
+    #expect(done12 && s.focus == 1)
+}
+
+@Test func aTallWindowTakesHeightFromItsNeighbours() {
+    let heights = ScrollStrip.heights([600, 0, 0], total: 900, gap: 12)
+    #expect(heights[0] == 600)
+    #expect(heights[1] == heights[2])
+    #expect(heights.reduce(0, +) + 24 <= 900)
+}
+
+@Test func minimumWidthsAreRespected() {
+    var tight = space
+    tight.minimums = [1: CGSize(width: 960, height: 640)]
+    var s = strip([1, 2])
+    s.setShare(1.0 / 3)
+    #expect(s.frames(in: tight)[1]!.width == 960)
+}
+
+@Test func everyPictureFillsOnePageWithoutOverlap() {
+    for pattern in ScrollStrip.Pattern.allCases where pattern != .chain {
+        let count = pattern.columns.reduce(0, +)
+        var s = strip((1...UInt32(count)).map { $0 }, share: 0.75)
+        s.apply(pattern, in: space)
+        let frames = Array(s.frames(in: space).values)
+        #expect(frames.count == count)
+        #expect(Tiler.isClean(frames, in: area), "\(pattern)")
+        #expect(s.columnsInView(in: space).count == pattern.columns.count)
+    }
+}
+
+@Test func picturesRepeatPastTheEdgeAndTurnToTheFocusedPage() {
+    var s = strip([1, 2, 3, 4, 5, 6])
+    s.setFocus(5)
+    s.apply(.four, in: space)
+    #expect(s.shown.map(\.windows) == [[1, 2], [3, 4], [5, 6]])
+    #expect(s.focus == 5)
+    #expect(abs(s.frames(in: space)[5]!.maxX - space.view.maxX) <= 1)
+}
+
+@Test func theChainBringsTheOldWidthsBack() {
+    var s = strip([1, 2, 3])
+    s.setShare(0.75)
+    s.apply(.six, in: space)
+    s.apply(.four, in: space)
+    s.apply(.chain, in: space)
+    #expect(s.shown.map(\.windows) == [[1], [2], [3]])
+    #expect(s.shown.map(\.share) == [0.75, 0.5, 0.5])
+}
+
+@Test func adoptingKeepsATidyDeskAsItIs() {
+    let split = Tiler.splitFrames(in: area, count: 3)!
+    var s = ScrollStrip()
+    s.adopt([(1, split[0]), (2, split[1]), (3, split[2])], in: space, tidy: false)
+    s.reveal(in: space)
+    #expect(s.shown.map(\.windows) == [[1], [2, 3]])
+    let frames = s.frames(in: space)
+    #expect(abs(frames[1]!.width - split[0].width) <= 2)
+    #expect(abs(frames[3]!.maxY - split[2].maxY) <= 2)
+}
+
+@Test func swipesLandOnAColumnAndMoveTheFocus() {
+    var s = strip([1, 2, 3, 4, 5])
+    s.offset = s.dragged(to: 700, in: space)
+    s.land(velocity: 0, in: space)
+    #expect(s.columnsInView(in: space) == [1, 2])
+    #expect(s.focus == 2)
+    s.offset = s.dragged(to: 90_000, in: space)
+    s.land(velocity: 4000, in: space)
+    #expect(s.columnsInView(in: space) == [3, 4])
+    #expect(s.dragged(to: -400, in: space) == -100)
+}
+
+@Test func draggingAWindowReordersOrStacks() {
+    var s = strip([1, 2, 3], share: 1.0 / 3)
+    let two = s.frames(in: space)[2]!, three = s.frames(in: space)[3]!
+    #expect(s.drop(1, at: two.minX + 10, in: space) == .stay)
+    #expect(s.drop(1, at: two.midX, in: space) == .onto(2))
+    #expect(s.drop(1, at: three.maxX - 10, in: space) == .after(3))
+    s.perform(.after(3), with: 1)
+    #expect(s.windows == [2, 3, 1])
+    s.perform(.onto(2), with: 1)
+    #expect(s.shown.map(\.windows) == [[2, 1], [3]])
+    s.perform(.before(2), with: 1)
+    #expect(s.shown.map(\.windows) == [[1], [2], [3]])
+}
+
+@Test func windowsPastTheEdgeStayOnTheirOwnDisplay() {
+    let right = CGRect(x: 1512, y: 0, width: 1920, height: 1080)
+    var closed = space
+    closed.rightClosed = true
+    let peeking = CGRect(x: 1300, y: 42, width: 700, height: 876)
+    #expect(ScrollStrip.resting(peeking, area: area, space: space, otherScreens: []) == peeking.origin)
+    let parked = CGRect(origin: ScrollStrip.resting(peeking, area: area, space: closed, otherScreens: [right]), size: peeking.size)
+    #expect(!parked.intersects(right))
+    #expect(parked.intersects(area))
+    let gone = ScrollStrip.resting(peeking.offsetBy(dx: 900, dy: 0), area: area, space: space, otherScreens: [])
+    #expect(gone.x == area.maxX - 1 && gone.y == area.maxY - 1)
+}
+
+@Test func aClosedSideStartsAtAColumn() {
+    var closed = space
+    closed.leftClosed = true
+    var s = strip([1, 2, 3], share: 0.75)
+    s.setFocus(2)
+    s.reveal(in: closed)
+    #expect(s.frames(in: closed)[2]!.minX == closed.view.minX)
+}
+
+@Test func windowsWaitAtAClosedEdgeWhileMoving() {
+    var closed = space
+    closed.leftClosed = true
+    let leaving = CGRect(x: area.minX - 200, y: 42, width: 700, height: 876)
+    let waiting = ScrollStrip.resting(leaving, area: area, space: closed, otherScreens: [], moving: true)
+    #expect(waiting.x == closed.view.minX && waiting.y == 42)
+    let settled = ScrollStrip.resting(leaving, area: area, space: closed, otherScreens: [])
+    #expect(settled.x == area.maxX - 1)
+}
+
+/// With Stage Manager on, macOS pulls back a window showing less than a good part of
+/// it. Asking for that place in the first place keeps it from jumping.
+@Test func stageManagerKeepsPartOfAWindowInView() {
+    let sliver = CGRect(x: area.maxX - 200, y: 42, width: 700, height: 876)
+    #expect(ScrollStrip.resting(sliver, area: area, space: space, otherScreens: []) == sliver.origin)
+    #expect(ScrollStrip.resting(sliver, area: area, space: space, otherScreens: [], keeps: 350, moving: true) == sliver.origin)
+    let parked = ScrollStrip.resting(sliver, area: area, space: space, otherScreens: [], keeps: 350)
+    #expect(parked == CGPoint(x: area.maxX - 350, y: area.maxY - 1))
+    let enough = sliver.offsetBy(dx: -200, dy: 0)
+    #expect(ScrollStrip.resting(enough, area: area, space: space, otherScreens: [], keeps: 350) == enough.origin)
+}
+
+@Test func aShortTurnOfTheWheelGoesOneColumnOn() {
+    var s = strip([1, 2, 3, 4, 5])
+    let column = s.frames(in: space)[2]!.minX - s.frames(in: space)[1]!.minX
+    // A quarter of a column: without a lean it goes back, with one it goes on.
+    var back = s
+    back.offset = column * 0.25
+    back.land(velocity: 0, in: space)
+    #expect(back.offset == 0)
+    s.offset = column * 0.25
+    s.land(velocity: 0, lean: 1, in: space)
+    #expect(s.columnsInView(in: space) == [1, 2])
+    // Just past a column, it settles there instead of skipping to the next.
+    s.offset += column * 0.05
+    s.land(velocity: 0, lean: 1, in: space)
+    #expect(s.columnsInView(in: space) == [1, 2])
+    #expect(s.withinReach(-90_000, in: space) == -space.view.width * 0.3)
+}

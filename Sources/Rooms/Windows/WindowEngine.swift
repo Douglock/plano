@@ -37,6 +37,12 @@ final class WindowEngine {
     /// missing its browser window takes a free one before another project's.
     var claimedWindows: (Room) -> Set<UInt32> = { _ in [] }
 
+    /// Where a window belongs when it's only passing through (the scrolling strip moves
+    /// windows past the edge), so setting it aside doesn't record that as its place.
+    var homeFrame: (CGWindowID) -> CGRect? = { _ in nil }
+
+    func isChromium(_ bundleID: String) -> Bool { chromium.contains(bundleID) }
+
     private func assign(_ room: Room, to windows: [LiveWindow]) -> [Int: Int] {
         SlotMatcher.assign(slots: room.windows, windows: windows.map(\.info), claimed: claimedWindows(room))
     }
@@ -1050,7 +1056,7 @@ final class WindowEngine {
         guard let id = win.windowID else { return false }
         if ledger.entries[id] == nil {
             // Write the way back before moving anything.
-            ledger.entries[id] = RestEntry(windowID: id, bundleID: win.bundleID, title: win.title, savedFrame: win.frame)
+            ledger.entries[id] = RestEntry(windowID: id, bundleID: win.bundleID, title: win.title, savedFrame: homeFrame(id) ?? win.frame)
         }
         // Do not move a window unless its way back is safely on disk.
         guard saveLedger(), !screens.isEmpty else { return false }

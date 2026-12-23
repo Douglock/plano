@@ -1,6 +1,6 @@
 import AppKit
 
-/// Reads the state of macOS Stage Manager (Organizador de Palco) so layouts can leave
+/// Reads the state of macOS Stage Manager (Organizador Visual) so layouts can leave
 /// its strip of recent apps uncovered.
 @MainActor
 enum StageManager {
@@ -31,6 +31,14 @@ enum StageManager {
     static var isOn: Bool {
         CFPreferencesAppSynchronize(domain)
         return flag("GloballyEnabled")
+    }
+
+    /// The same switch as in Control Center; macOS follows it right away. Only used to
+    /// pause it for the scrolling strip, when you said so.
+    static func setOn(_ on: Bool) {
+        CFPreferencesSetAppValue("GloballyEnabled" as CFString, on as CFBoolean, domain)
+        CFPreferencesAppSynchronize(domain)
+        cache = nil
     }
 
     /// Brings windows parked in the strip onto the current stage. macOS offers no call

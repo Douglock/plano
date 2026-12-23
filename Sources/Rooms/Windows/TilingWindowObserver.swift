@@ -10,6 +10,8 @@ final class TilingWindowObserver {
     private var minimized = Set<CGWindowID>()
     private var retryAfter: [pid_t: TimeInterval] = [:]
     var onChange: () -> Void = {}
+    /// Another window of an app took focus. Only watched when set before `update`.
+    var onFocus: (() -> Void)?
 
     func update(apps: [NSRunningApplication], windows: [LiveWindow]) {
         let pids = Set(apps.map(\.processIdentifier))
@@ -37,6 +39,7 @@ final class TilingWindowObserver {
             guard result == .success, let observer else { continue }
             let app = AX.app(pid)
             _ = AXObserverAddNotification(observer, app, kAXWindowCreatedNotification as CFString, pointer)
+            if onFocus != nil { _ = AXObserverAddNotification(observer, app, kAXFocusedWindowChangedNotification as CFString, pointer) }
             CFRunLoopAddSource(CFRunLoopGetMain(), AXObserverGetRunLoopSource(observer), .commonModes)
             observers[pid] = observer
         }
@@ -59,9 +62,14 @@ final class TilingWindowObserver {
         retryAfter.removeAll()
         minimized.removeAll()
         onChange = {}
+        onFocus = nil
     }
 
     private func receive(_ element: AXUIElement, notification: String) {
+        if notification == kAXFocusedWindowChangedNotification {
+            onFocus?()
+            return
+        }
         if notification != kAXWindowCreatedNotification,
            let id = registered.first(where: { CFEqual($0.value.element, element) })?.key {
             if notification == kAXWindowMiniaturizedNotification {

@@ -16,6 +16,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let palette = PaletteController()
     private let engine = WindowEngine()
     private let automaticTiling = AutomaticTiling()
+    private lazy var strip = StripController(engine: engine)
+    private var stripBindings: [(command: StripCommand, shortcut: Shortcut)] = []
     private var tilingTimer: Timer?
     private var tilingQueued = false
     private var tilingProbe: DispatchWorkItem?
@@ -38,6 +40,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             guard AX.isTrusted else { askForAccessibility(reason: L("Organizar as janelas automaticamente.", "Organize windows automatically.")); return }
         }
         defaults.set(enable, forKey: "automaticTiling")
+        if enable, stripOn { setStrip(false); return }
         configureAutomaticTiling()
         settings.refresh(settingsState)
     }
@@ -50,7 +53,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let workspace = NSWorkspace.shared.notificationCenter
         for name in Self.tilingWorkspaceEvents { workspace.removeObserver(self, name: name, object: nil) }
         automaticTiling.reset()
-        guard defaults.bool(forKey: "automaticTiling") else { return }
+        // The strip and the tiling would pull the same windows two ways.
+        guard defaults.bool(forKey: "automaticTiling"), !stripOn else { return }
         automaticTiling.watchChanges { [weak self] in self?.scheduleTilingProbe() }
         for name in Self.tilingWorkspaceEvents {
             workspace.addObserver(self, selector: #selector(tilingWorkspaceChanged(_:)), name: name, object: nil)
@@ -91,12 +95,186 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         inTurn { [weak self] in
             guard let self else { return }
             defer { self.tilingQueued = false }
-            if !self.palette.isVisible, self.defaults.bool(forKey: "automaticTiling"),
+            if !self.palette.isVisible, self.defaults.bool(forKey: "automaticTiling"), !self.stripOn,
                self.automaticTiling.update(using: self.engine) {
                 self.scheduleTilingProbe(after: .milliseconds(180))
             }
         }
     }
+
+    // MARK: Strip
+
+    private var stripOn: Bool { defaults.bool(forKey: "scrollStrip") }
+    private var stripFingers: Int { defaults.object(forKey: "stripFingers") as? Int ?? 3 }
+    private var stripSideWheel: Bool { defaults.object(forKey: "stripSideWheel") as? Bool ?? true }
+
+    private func setUpStrip() {
+        strip.inTurn = { [weak self] work in self?.inTurn(work) }
+        strip.isPaused = { [weak self] in self?.palette.isVisible ?? true }
+        strip.newShare = { [weak self] in self?.newColumnShare ?? 0.5 }
+        engine.homeFrame = { [weak self] in self?.strip.home(of: $0) }
+        HotkeyCenter.shared.onStripToggle = { [weak self] in self?.toggleStrip() }
+        HotkeyCenter.shared.onStripKey = { [weak self] i in
+            guard let self, stripBindings.indices.contains(i) else { return }
+            strip.perform(stripBindings[i].command)
+        }
+        HotkeyCenter.shared.registerStripToggle()
+        #if DEBUG
+        listenForTestCommands()
+        #endif
+        guard stripOn else { return }
+        registerStripKeys()
+        inTurn { [weak self] in await self?.startStrip() }
+    }
+
+    private var newColumnShare: Double {
+        let saved = defaults.double(forKey: "stripNewShare")
+        return saved > 0 ? saved : 0.5
+    }
+
+    private func startStrip() async {
+        AX.refreshTrust()
+        guard stripOn, AX.isTrusted else { return }
+        await pauseStageManager()
+        strip.start(fingers: stripFingers, sideWheel: stripSideWheel)
+    }
+
+    /// Whether Stage Manager rests while the strip is on. Nil until you've been asked.
+    private var pausesStageManager: Bool? {
+        get { defaults.object(forKey: "stripPausesStageManager") as? Bool }
+        set { defaults.set(newValue, forKey: "stripPausesStageManager") }
+    }
+
+    /// Stage Manager gives every new window a stage of its own, so nothing would ever
+    /// open beside what you're using. Ask once, before the strip first goes on.
+    private func askAboutStageManager() {
+        guard pausesStageManager == nil, StageManager.isOn else { return }
+        let a = NSAlert()
+        a.messageText = L("Pausar o Organizador Visual enquanto a faixa estiver ligada?", "Pause Stage Manager while the strip is on?")
+        a.informativeText = L("O Organizador põe cada janela nova num palco separado, e a faixa só alcança o palco em que você está. Com ele pausado, a janela nova abre ao lado da atual. Ele volta sozinho quando você desligar a faixa.",
+                              "Stage Manager puts every new window on a stage of its own, and the strip only reaches the stage you are on. With it paused, a new window opens beside the current one. It comes back when you turn the strip off.")
+        a.addButton(withTitle: L("Pausar", "Pause"))
+        a.addButton(withTitle: L("Usar os dois", "Use Both"))
+        NSApp.activate()
+        pausesStageManager = a.runModal() == .alertFirstButtonReturn
+    }
+
+    private func pauseStageManager() async {
+        guard pausesStageManager == true, StageManager.isOn else { return }
+        defaults.set(true, forKey: "stageManagerPaused")
+        StageManager.setOn(false)
+        // Its windows take a moment to come back to the desk.
+        try? await Task.sleep(for: .milliseconds(900))
+    }
+
+    private func resumeStageManager() {
+        guard defaults.bool(forKey: "stageManagerPaused") else { return }
+        defaults.removeObject(forKey: "stageManagerPaused")
+        StageManager.setOn(true)
+    }
+
+    @objc private func toggleStrip() { setStrip(!stripOn) }
+
+    private func setStrip(_ on: Bool) {
+        guard on != stripOn else { return }
+        if on {
+            AX.refreshTrust()
+            guard AX.isTrusted else { askForAccessibility(reason: L("Colocar as janelas numa faixa.", "Put the windows on a strip.")); return }
+            askAboutStageManager()
+        }
+        palette.hide()
+        defaults.set(on, forKey: "scrollStrip")
+        configureAutomaticTiling()
+        // The two sets share keys: let one go before asking for the other.
+        HotkeyCenter.shared.registerStripKeys([])
+        registerSnapKeys()
+        let refused = registerStripKeys()
+        inTurn { [weak self] in
+            guard let self else { return }
+            if on {
+                await startStrip()
+                toast.show(L("Faixa ligada", "Strip on"),
+                           detail: refused.isEmpty ? L("Passe pelas janelas com ⌃⌥← e ⌃⌥→, com três dedos ou com a roda lateral do mouse", "Move through your windows with ⌃⌥← and ⌃⌥→, three fingers or the mouse's side wheel")
+                               : L("Outro app já usa: ", "Another app already uses: ") + refused.joined(separator: ", "))
+            } else {
+                strip.stop(forgetOrder: true)
+                resumeStageManager()
+                toast.show(L("Faixa desligada", "Strip off"), detail: defaults.bool(forKey: "automaticTiling")
+                           ? L("O mosaico automático voltou", "Automatic tiling is back")
+                           : L("As janelas voltaram aos seus lugares", "The windows are back in their places"))
+            }
+        }
+        settings.refresh(settingsState)
+    }
+
+    @discardableResult
+    private func registerStripKeys() -> [String] {
+        stripBindings = stripOn ? StripCommand.bindings : []
+        let refused = HotkeyCenter.shared.registerStripKeys(stripBindings.map(\.shortcut))
+        if !refused.isEmpty { Log.file("Strip keys refused: " + refused.joined(separator: ", ")) }
+        return refused
+    }
+
+    @objc private func stripFromMenu(_ sender: NSMenuItem) {
+        guard let id = sender.representedObject as? String, let command = StripCommand(id: id) else { return }
+        strip.perform(command)
+    }
+
+    private func setStripShortcut(_ command: StripCommand, _ shortcut: Shortcut?) {
+        if let shortcut {
+            guard shortcut != command.shortcut else { return }
+            let others = StripCommand.bindings.filter { $0.command != command }
+            let own: String? = if shortcut == HotkeyCenter.shared.current || shortcut == HotkeyCenter.shared.currentArrange || shortcut == .stripToggle {
+                L("outro comando do Plano", "another Plano command")
+            } else if shortcut.isRoomKey {
+                L("os espaços salvos", "saved spaces")
+            } else {
+                others.first { $0.shortcut == shortcut }?.command.title
+            }
+            if let own { warnOwnUse(shortcut, own); return }
+        }
+        command.setShortcut(shortcut)
+        if stripOn, registerStripKeys().contains(shortcut?.label ?? "") {
+            shortcut.map(warnShortcutTaken)
+        }
+    }
+
+    #if DEBUG
+    /// Development builds take strip commands from the command line, to try them on
+    /// real windows without pressing keys.
+    private func listenForTestCommands() {
+        DistributedNotificationCenter.default().addObserver(self, selector: #selector(testCommand(_:)), name: Notification.Name("app.plano.mac.test"), object: nil)
+    }
+
+    @objc private func testCommand(_ note: Notification) {
+        guard let words = (note.object as? String)?.split(separator: " ").map(String.init), let word = words.first else { return }
+        switch word {
+        case "on": setStrip(true)
+        case "off": setStrip(false)
+        case "undo": strip.undo()
+        case "gather":
+            let ids = Set(words.dropFirst().compactMap(CGWindowID.init))
+            inTurn { [weak self] in
+                Log.file("Strip test gather: \(await StageManager.gather(ids))")
+                self?.strip.invalidate()
+            }
+        case "draw":
+            guard words.count > 1 else { return }
+            let menu = NSWindow(contentRect: CGRect(x: 0, y: 0, width: 288, height: 214), styleMask: .borderless, backing: .buffered, defer: false)
+            menu.isReleasedWhenClosed = false
+            menu.contentView = StripMenuView(share: 0.5) { _ in }
+            for (i, window) in (NSApp.windows.filter(\.isVisible) + [menu]).enumerated() {
+                guard let view = window.contentView, view.bounds.width > 60, let image = view.bitmapImageRepForCachingDisplay(in: view.bounds) else { continue }
+                view.cacheDisplay(in: view.bounds, to: image)
+                try? image.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: words[1]).appending(path: "\(i).png"))
+            }
+        case "page": settings.showPage(Int(words.last ?? "") ?? 0)
+        case "state": break
+        default: if let command = StripCommand(id: word) { Log.file("Strip test \(word): \(strip.perform(command))") }
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in Log.file("Strip: \(self?.strip.describe() ?? "")") }
+    }
+    #endif
 
     private let preview = LayoutPreview()
     private let toast = Toast()
@@ -139,6 +317,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         reloadRooms()
         setUpStatusItem()
         configureAutomaticTiling()
+        setUpStrip()
 
         palette.rooms = { [unowned self] in rooms }
         palette.loadError = { [unowned self] in loadError }
@@ -210,6 +389,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             preview.hide()
             paletteSnapshot = nil
             scheduleTilingProbe()
+            strip.scheduleSync()
         }
 
         palette.shortcutFor = { [unowned self] room in Room.withShortcuts(rooms).first { $0.value.id == room.id }?.key }
@@ -218,7 +398,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         palette.onUndo = { [unowned self] in
             if lastDeleted != nil {
                 undoDelete()
-            } else if engine.canUndoQuickLayout {
+            } else if engine.canUndoQuickLayout || strip.hasUndo {
                 palette.hide()
                 undoQuickLayout()
             } else {
@@ -313,6 +493,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if defaults.bool(forKey: "requestedWindowAccess") {
             AX.refreshTrust()
             recoverIfNeeded()
+            if stripOn, !strip.isOn { inTurn { [weak self] in await self?.startStrip() } }
             if AX.isTrusted { welcome.updateAccess(true) }
         }
     }
@@ -321,8 +502,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         tilingTimer?.invalidate()
         tilingProbe?.cancel()
         automaticTiling.reset()
+        if AX.isTrusted { strip.stop(forgetOrder: false) }
         // Never leave a window off-screen after Rooms is gone.
         if AX.isTrusted { engine.restoreEverything(showApps: false) }
+        resumeStageManager()
     }
 
     /// Runs `work` after whatever window work is already under way.
@@ -339,7 +522,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func recoverIfNeeded() {
         guard !recovered, AX.isTrusted else { return }
         recovered = true
-        inTurn { [unowned self] in engine.recoverFromLastSession() }
+        inTurn { [unowned self] in
+            engine.recoverFromLastSession()
+            if !stripOn { strip.recover(); resumeStageManager() }
+        }
     }
 
     // MARK: Rooms
@@ -380,7 +566,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             askForAccessibility(reason: L("O Plano precisa acessar as janelas para abrir este espaço.", "Plano needs window access to open this space."))
             return
         }
+        strip.settleNow()
         let report = await Switcher.walk(into: room, engine: engine)
+        if let arranged = report.arranged { strip.adopt(arranged.frames) }
         if let arranged = report.arranged, !room.windows.isEmpty {
             // Automatic tiling keeps the room as it was laid out instead of its own grid.
             let screens = ScreenInfo.all()
@@ -416,7 +604,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     private func registerSnapKeys() {
-        let refused = HotkeyCenter.shared.registerSnapKeys(snapKeysOn ? SnapBinding.all.map(\.shortcut) : [])
+        let refused = HotkeyCenter.shared.registerSnapKeys(snapKeysOn && !stripOn ? SnapBinding.all.map(\.shortcut) : [])
         if !refused.isEmpty { Log.file("Snap keys refused: " + refused.joined(separator: ", ")) }
     }
 
@@ -470,6 +658,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func screensChanged(_ note: Notification) {
         automaticTiling.invalidateInventory()
         scheduleTilingProbe()
+        strip.scheduleSync()
         displaysChanged()
     }
 
@@ -487,6 +676,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             guard now != settledScreens else { return }
             let difference = now.count - settledScreens.count
             settledScreens = now
+            // The strip settles its own windows on the displays there are.
+            guard !stripOn else { return }
             inTurn {
                 // Read the room now, in turn: a switch queued before this may have changed it.
                 guard AX.isTrusted, let room = self.rooms.first(where: { $0.id == self.currentRoomID }), !room.windows.isEmpty else { return }
@@ -644,7 +835,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             // You walk into the room you just made: its windows come to this display
             // and lay out, and everything else steps back, as on any switch.
             markCurrent(room)
-            _ = await Switcher.walk(into: room, engine: engine)
+            strip.settleNow()
+            if let arranged = await Switcher.walk(into: room, engine: engine).arranged { strip.adopt(arranged.frames) }
             toast.show(L("Salvo: \(room.name) · \(count)", "Saved: \(room.name) · \(count)"),
                        detail: (choice.arrangement == .automatic ? layoutPhrase(reading) : L("Layout escolhido", "Selected layout")) + L(" · Mudar layout: \(key), depois Tab", " · Change layout: \(key), then Tab"))
         } catch {
@@ -777,6 +969,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         arrangeNow.keyEquivalentModifierMask = arrangeKey?.flags ?? []
         arrangeNow.image = StatusIcon.layout(.columns)
         menu.addItem(arrangeNow)
+        let stripItem = item(L("Faixa de janelas", "Window Strip"), #selector(toggleStrip), key: Shortcut.stripToggle.menuKey)
+        stripItem.keyEquivalentModifierMask = Shortcut.stripToggle.flags
+        stripItem.state = stripOn ? .on : .off
         let layouts = NSMenu()
         let presets: [(String, StatusIcon.Pattern, LayoutKind)] = [
             (L("Principal à esquerda", "Main on the left"), .main, .focus),
@@ -803,8 +998,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             entry.representedObject = window
             layouts.addItem(entry)
         }
-        addSubmenu(layouts, titled: L("Layouts rápidos", "Quick Layouts"), to: menu)
-        if engine.canUndoQuickLayout { menu.addItem(item(L("Desfazer organização", "Undo Arrangement"), #selector(undoQuickLayout))) }
+        if stripOn { addStripItems(to: menu, toggle: stripItem) } else {
+            addSubmenu(layouts, titled: L("Layouts rápidos", "Quick Layouts"), to: menu)
+            menu.addItem(stripItem)
+        }
+        if strip.isOn ? strip.hasUndo : engine.canUndoQuickLayout { menu.addItem(item(L("Desfazer organização", "Undo Arrangement"), #selector(undoQuickLayout))) }
 
         menu.addItem(.separator())
         menu.addItem(item(L("Novo espaço…", "New Space…"), #selector(newRoom), key: "n"))
@@ -852,7 +1050,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             entry.representedObject = i
             snapMenu.addItem(entry)
         }
-        addSubmenu(snapMenu, titled: L("Ajustar janela ativa", "Arrange Active Window"), to: tools)
+        if !stripOn { addSubmenu(snapMenu, titled: L("Ajustar janela ativa", "Arrange Active Window"), to: tools) }
         // Diagnostics are for support: they only show when the menu is opened holding ⌥.
         if NSEvent.modifierFlags.contains(.option) {
             tools.addItem(item(L("Testar janelas…", "Test Windows…"), #selector(testWindows)))
@@ -866,6 +1064,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         tools.addItem(item(L("Sobre o Plano…", "About Plano…"), #selector(aboutPlano)))
         addSubmenu(tools, titled: L("Ferramentas", "Tools"), to: menu)
         menu.addItem(item(L("Encerrar Plano", "Quit Plano"), #selector(NSApplication.terminate(_:)), key: "q", target: NSApp))
+    }
+
+    private func addStripItems(to menu: NSMenu, toggle: NSMenuItem) {
+        menu.addItem(.separator())
+        menu.addItem(toggle)
+        let focused = strip.focusedState
+        let pictures = NSMenuItem()
+        pictures.view = StripMenuView(share: focused?.column?.share) { [weak self] in self?.strip.perform($0) }
+        menu.addItem(pictures)
+        let commands = NSMenu()
+        for command in StripCommand.withKeys {
+            if case .layout = command { continue }   // drawn above
+            if [.moveLeft, .cycleWidth, .stack].contains(command) { commands.addItem(.separator()) }
+            let shortcut = command.shortcut
+            let entry = item(command.title, #selector(stripFromMenu(_:)), key: shortcut?.menuKey ?? "")
+            entry.keyEquivalentModifierMask = shortcut?.flags ?? []
+            entry.representedObject = command.id
+            if command == .float { entry.state = focused?.isFloating == true ? .on : .off }
+            if command == .tabs { entry.state = focused?.column?.tabbed == true ? .on : .off }
+            commands.addItem(entry)
+        }
+        addSubmenu(commands, titled: L("Mais da faixa", "More for the Strip"), to: menu)
+        menu.addItem(.separator())
     }
 
     private func roomMenuIcon(_ room: Room) -> NSImage {
@@ -906,7 +1127,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             shortcut: HotkeyCenter.shared.current ?? savedPaletteShortcut,
             arrangeShortcut: HotkeyCenter.shared.currentArrange ?? .arrangeDefault,
             defaultLayouts: [2, 3, 4].map(defaultLayout(for:)),
-            automaticTiling: defaults.bool(forKey: "automaticTiling"),
+            opening: stripOn ? .strip : defaults.bool(forKey: "automaticTiling") ? .tiling : .nothing,
+            newColumnShare: newColumnShare,
+            stripFingers: stripFingers,
+            stripSideWheel: stripSideWheel,
+            stripPausesStageManager: pausesStageManager ?? false,
             snapKeys: snapKeysOn,
             respectsStageManager: StageManager.respectsStrip
         )
@@ -976,14 +1201,47 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             return
         case .defaultLayout(let count, let kind):
             defaults.set(kind.rawValue, forKey: "defaultLayout\(count)")
-        case .tiling(let enable):
-            if enable != defaults.bool(forKey: "automaticTiling") { toggleAutomaticTiling() }
+        case .opening(let mode):
+            switch mode {
+            case .strip: setStrip(true)
+            case .tiling, .nothing:
+                let wanted = mode == .tiling
+                if wanted != defaults.bool(forKey: "automaticTiling") { toggleAutomaticTiling() }
+                setStrip(false)
+            }
+        case .newColumnShare(let share):
+            defaults.set(share, forKey: "stripNewShare")
+        case .stripFingers(let fingers):
+            defaults.set(fingers, forKey: "stripFingers")
+            strip.setGestures(fingers: fingers, sideWheel: stripSideWheel)
+            if fingers > 0, StripGestures.systemUses(fingers: fingers) {
+                alert(L("O macOS também usa esse gesto", "macOS uses this swipe too"),
+                      L("O arrasto ou a troca de página com três dedos está ligado no macOS. Desligue em Ajustes do Sistema, ou escolha quatro dedos aqui.", "Three-finger drag or page swipe is on in macOS. Turn it off in System Settings, or choose four fingers here."))
+            }
+        case .stripSideWheel(let on):
+            defaults.set(on, forKey: "stripSideWheel")
+            strip.setGestures(fingers: stripFingers, sideWheel: on)
+        case .stripPausesStageManager(let pause):
+            pausesStageManager = pause
+            if stripOn {
+                inTurn { [weak self] in
+                    guard let self else { return }
+                    if pause { await pauseStageManager() } else { resumeStageManager() }
+                    strip.invalidate()
+                }
+            }
+        case .stripShortcut(let command, let shortcut):
+            setStripShortcut(command, shortcut)
+        case .resetStripShortcuts:
+            StripCommand.resetShortcuts()
+            registerStripKeys()
         case .snapKeys(let enable):
             snapKeysOn = enable
             registerSnapKeys()
         case .stageManager(let respect):
             defaults.set(respect, forKey: StageManager.preferenceKey)
             scheduleTilingProbe()
+            strip.invalidate()
         }
         settings.refresh(settingsState)
     }
@@ -1001,6 +1259,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func arrangeWithDefault() {
         AX.refreshTrust()
         guard AX.isTrusted else { askForAccessibility(reason: L("Ajustar as janelas abertas.", "Arrange open windows.")); return }
+        if strip.isOn { arrangeStrip(defaultLayout(for: strip.focusedDisplayCount)); return }
         guard let desktop = engine.visibleTilingContext(engine.snapshot()), !desktop.windows.isEmpty else {
             toast.show(L("Nenhuma janela para organizar", "No windows to arrange"), detail: L("Deixe as janelas à vista neste monitor", "Keep the windows in view on this display"))
             return
@@ -1019,7 +1278,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         arrangeDesktop(kind)
     }
 
+    /// With the strip on, the quick layouts shape the strip instead of taking its windows.
+    private func arrangeStrip(_ kind: LayoutKind) {
+        let count = strip.focusedDisplayCount
+        let command: StripCommand = switch kind {
+        case .focus: .layout(count == 2 ? .two : .onePlusTwo)
+        case .grid: .layout(.four)
+        case .rows: .stack
+        default: .layout(count == 2 ? .two : .three)
+        }
+        palette.hide()
+        strip.perform(command)
+    }
+
     private func arrangeDesktop(_ kind: LayoutKind, previewed: WindowEngine.DesktopLayout? = nil) {
+        if strip.isOn { arrangeStrip(kind); return }
         AX.refreshTrust()
         guard AX.isTrusted else { askForAccessibility(reason: L("Ajustar as janelas abertas.", "Arrange open windows.")); return }
         inTurn { [unowned self] in
@@ -1047,6 +1320,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func undoQuickLayout() {
+        if strip.isOn { strip.undo(); return }
         inTurn { [unowned self] in
             let order = engine.tilingUndoOrder
             let pending = await engine.undoQuickLayout(didPlace: automaticTiling.rememberExternalPlacement)
@@ -1147,7 +1421,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func showAll() {
         // In turn, so a switch queued before it can't mark its room current afterwards.
         inTurn { [unowned self] in
+            strip.settleNow()
             engine.restoreEverything()
+            strip.invalidate()
             currentRoomID = nil
             updateStatusTitle()
         }
@@ -1194,6 +1470,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func ownUse(of shortcut: Shortcut, besides other: Shortcut?) -> String? {
         if shortcut == other { return L("outro comando do Plano", "another Plano command") }
         if shortcut.isRoomKey { return L("os espaços salvos", "saved spaces") }
+        if shortcut == .stripToggle || StripCommand.bindings.contains(where: { $0.shortcut == shortcut }) { return L("a faixa de janelas", "the window strip") }
         if snapKeysOn, SnapBinding.all.contains(where: { $0.shortcut == shortcut }) { return L("os atalhos para ajustar janelas", "the window arrangement shortcuts") }
         return nil
     }
