@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.3 (2026-12-25)
+
+### Added
+- **Drag an icon in the strip's row** to put its column somewhere else. The other icons make room as you go, and Undo puts the order back.
+
 ## 0.9.2 (2026-12-25)
 
 ### Added

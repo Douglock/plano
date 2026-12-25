@@ -292,6 +292,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case "welcome":
             showWelcome()
             if words.last == "ask" { welcome.updateAccess(false) }
+        case "pill":
+            let x = words.dropFirst().compactMap(Double.init)
+            if x.count >= 2 { strip.pill.testDrag(from: x[0], to: x[1], drop: x.count == 2) }
         case "arrange": if let kind = LayoutKind(rawValue: words.last ?? "") { arrangeDesktop(kind) }
         case "page": settings.showPage(Int(words.last ?? "") ?? 0)
         case "state": break

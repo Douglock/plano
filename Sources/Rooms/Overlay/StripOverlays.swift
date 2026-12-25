@@ -98,7 +98,7 @@ final class StripTabs {
 
 /// Where you are on the strip: one mark per column, the ones in view brighter, the
 /// focused one ringed. Appears while moving and fades by itself; click a mark to go
-/// to that window. It stays as long as the pointer is on it, and names the window
+/// to that window, drag it to put its column elsewhere. It stays as long as the pointer is on it, and names the window
 /// under the pointer: two windows of one app share an icon.
 @MainActor
 final class StripPill {
@@ -115,11 +115,13 @@ final class StripPill {
 
     private let label = StripLabel()
 
-    func show(_ items: [Item], on area: CGRect, titleOf: @escaping (CGWindowID) -> String, onChoose: @escaping (CGWindowID) -> Void) {
+    func show(_ items: [Item], on area: CGRect, titleOf: @escaping (CGWindowID) -> String,
+              onMove: @escaping (CGWindowID, Int) -> Void, onChoose: @escaping (CGWindowID) -> Void) {
         let panel = panel ?? makePanel()
         self.panel = panel
         guard let view = panel.contentView as? PillView else { return }
-        view.items = items
+        view.show(items, gliding: panel.isVisible)
+        view.onMove = onMove
         // The marks may have moved under a pointer that didn't.
         label.hide()
         view.onChoose = onChoose
@@ -165,8 +167,26 @@ final class StripPill {
         showing += 1
         fade?.cancel()
         label.hide()
+        (panel?.contentView as? PillView)?.letGo()
         panel?.orderOut(nil)
     }
+
+    #if DEBUG
+    /// For development builds: drags along the row without taking the pointer.
+    func testDrag(from: CGFloat, to: CGFloat, drop: Bool) {
+        guard let panel, let view = panel.contentView else { return }
+        func send(_ type: NSEvent.EventType, _ x: CGFloat) {
+            guard let event = NSEvent.mouseEvent(with: type, location: NSPoint(x: x, y: view.bounds.midY), modifierFlags: [], timestamp: 0,
+                                                 windowNumber: panel.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1) else { return }
+            switch type { case .leftMouseDown: view.mouseDown(with: event); case .leftMouseUp: view.mouseUp(with: event); default: view.mouseDragged(with: event) }
+        }
+        send(.leftMouseDown, from)
+        for i in 1...20 where from != to {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.016 * Double(i)) { send(.leftMouseDragged, from + (to - from) * CGFloat(i) / 20) }
+        }
+        if drop { DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { send(.leftMouseUp, to) } }
+    }
+    #endif
 
     private func makePanel() -> NSPanel {
         let panel = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
@@ -182,7 +202,14 @@ final class StripPill {
     }
 
     private final class PillView: NSView {
-        var items: [Item] = [] { didSet { needsDisplay = true; pointed = nil } }
+        private var items: [Item] = []
+        /// A window whose mark was dragged, and the place it was let go at.
+        var onMove: (CGWindowID, Int) -> Void = { _, _ in }
+        /// Where each mark starts now; they glide to where they belong.
+        private var places: [CGFloat] = []
+        private var link: CADisplayLink?
+        /// The mark pressed: where it was grabbed and, once it moves, the place it would take.
+        private var press: (item: Int, window: CGWindowID, at: NSPoint, grab: CGFloat, place: Int?)?
         /// The window under the pointer and its mark, in the view's coordinates.
         var onPoint: (CGWindowID?, NSRect) -> Void = { _, _ in }
         private var pointed: CGWindowID?
@@ -192,6 +219,56 @@ final class StripPill {
         private let icon: CGFloat = 22, step: CGFloat = 12, pad: CGFloat = 7, gap: CGFloat = 4
 
         private func width(_ item: Item) -> CGFloat { icon + step * CGFloat(max(0, item.icons.count - 1)) + pad * 2 }
+
+        func show(_ new: [Item], gliding: Bool) {
+            let old = zip(items, places).compactMap { item, x in item.windows.first.map { ($0, x) } }
+            let was = Dictionary(old, uniquingKeysWith: { a, _ in a })
+            items = new
+            press = nil
+            pointed = nil
+            let ends = starts(Array(new.indices))
+            // The same marks in another order glide there; other marks just appear.
+            let same = gliding && Set(new.compactMap(\.windows.first)) == Set(was.keys)
+            places = new.indices.map { i in same ? new[i].windows.first.flatMap { was[$0] } ?? ends[i] : ends[i] }
+            glide()
+            needsDisplay = true
+        }
+
+        /// Forgets a drag that was going on.
+        func letGo() {
+            press = nil
+            glide()
+        }
+
+        /// Where each mark starts when they stand in this order.
+        private func starts(_ order: [Int]) -> [CGFloat] {
+            var all = [CGFloat](repeating: 0, count: items.count), x: CGFloat = 8
+            for i in order { all[i] = x; x += width(items[i]) + gap }
+            return all
+        }
+
+        private var goal: [CGFloat] {
+            var order = Array(items.indices)
+            if let press, let place = press.place { order.remove(at: press.item); order.insert(press.item, at: place) }
+            return starts(order)
+        }
+
+        private func glide() {
+            guard places != goal, link == nil else { return }
+            link = displayLink(target: self, selector: #selector(advance))
+            link?.add(to: .main, forMode: .common)
+        }
+
+        @objc private func advance() {
+            let goal = goal, still = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion
+            var moving = false
+            for i in places.indices where goal.indices.contains(i) && !(press?.place != nil && press?.item == i) {
+                let left = goal[i] - places[i]
+                if still || abs(left) < 0.5 { places[i] = goal[i] } else { places[i] += left * 0.28; moving = true }
+            }
+            needsDisplay = true
+            if !moving { link?.invalidate(); link = nil }
+        }
 
         override var fittingSize: NSSize {
             NSSize(width: items.map(width).reduce(0, +) + gap * CGFloat(max(0, items.count - 1)) + 16, height: icon + pad * 2 + 16)
@@ -206,7 +283,12 @@ final class StripPill {
         }
 
         override func mouseEntered(with event: NSEvent) { onHover(true); mouseMoved(with: event) }
-        override func mouseExited(with event: NSEvent) { hovered = nil; pointed = nil; onPoint(nil, .zero); onHover(false) }
+        override func mouseExited(with event: NSEvent) {
+            // A mark being dragged keeps the row there; letting go asks again.
+            if press?.place == nil { left() }
+        }
+
+        private func left() { hovered = nil; pointed = nil; onPoint(nil, .zero); onHover(false) }
 
         override func mouseMoved(with event: NSEvent) {
             let hit = hit(event)
@@ -217,23 +299,55 @@ final class StripPill {
         }
 
         private func mark(_ index: Int) -> NSRect {
-            let before = items.prefix(index).map { width($0) + gap }.reduce(0, +)
-            return NSRect(x: 8 + before, y: 8, width: width(items[index]), height: icon + pad * 2)
+            NSRect(x: places[index], y: 8, width: width(items[index]), height: icon + pad * 2)
         }
 
-        override func mouseDown(with event: NSEvent) { if let hit = hit(event) { onChoose(hit.window) } }
+        override func mouseDown(with event: NSEvent) {
+            // The end of an earlier drag may have gone by unseen.
+            press = nil
+            places = goal
+            guard let hit = hit(event) else { return }
+            let point = convert(event.locationInWindow, from: nil)
+            press = (hit.item, hit.window, point, point.x - places[hit.item], nil)
+        }
+
+        override func mouseDragged(with event: NSEvent) {
+            guard var press = press, items.count > 1 else { return }
+            let point = convert(event.locationInWindow, from: nil)
+            if press.place == nil {
+                guard abs(point.x - press.at.x) > 4 else { return }
+                onHover(true)
+                pointed = nil
+                onPoint(nil, .zero)
+                hovered = press.item
+            }
+            let mine = width(items[press.item])
+            let x = min(max(8, point.x - press.grab), bounds.width - 8 - mine)
+            let others = items.indices.filter { $0 != press.item }.map { width(items[$0]) }
+            press.place = ScrollStrip.place(at: x - 8, among: others, gap: gap)
+            self.press = press
+            places[press.item] = x
+            needsDisplay = true
+            glide()
+        }
+
+        override func mouseUp(with event: NSEvent) {
+            guard let press else { return }
+            guard let place = press.place else { self.press = nil; onChoose(press.window); return }
+            if place == press.item { letGo() } else { onMove(press.window, place) }
+            if self.press != nil { letGo() }
+            if !bounds.contains(convert(event.locationInWindow, from: nil)) { left() }
+        }
 
         /// The mark under the pointer and, in a stack, the window whose icon it is on.
         private func hit(_ event: NSEvent) -> (item: Int, window: CGWindowID)? {
             let point = convert(event.locationInWindow, from: nil)
-            var x: CGFloat = 8
             for (i, item) in items.enumerated() {
-                let width = width(item)
+                let width = width(item), x = places[i]
                 if point.x >= x - gap / 2, point.x < x + width + gap / 2, bounds.contains(point), !item.windows.isEmpty {
                     let n = Int((point.x - x - pad) / step)
                     return (i, item.windows[min(max(0, n), item.windows.count - 1)])
                 }
-                x += width + gap
             }
             return nil
         }
@@ -241,10 +355,16 @@ final class StripPill {
         override func draw(_ dirtyRect: NSRect) {
             NSColor.windowBackgroundColor.withAlphaComponent(0.94).setFill()
             NSBezierPath(roundedRect: bounds, xRadius: 16, yRadius: 16).fill()
-            for (index, item) in items.enumerated() {
-                let cell = mark(index)
+            // The dragged mark over the others.
+            let held = press?.place != nil ? press?.item : nil
+            for index in items.indices.filter({ $0 != held }) + (held.map { [$0] } ?? []) {
+                let item = items[index], cell = mark(index)
                 let shape = NSBezierPath(roundedRect: cell.insetBy(dx: 1, dy: 1), xRadius: 9, yRadius: 9)
                 let lit = index == hovered
+                if index == held {
+                    NSColor.windowBackgroundColor.setFill()
+                    shape.fill()
+                }
                 if item.isInView || lit { NSColor.labelColor.withAlphaComponent(lit ? 0.18 : 0.08).setFill(); shape.fill() }
                 if item.isFocused { NSColor.controlAccentColor.setStroke(); shape.lineWidth = 2; shape.stroke() }
                 for (i, image) in item.icons.enumerated() {

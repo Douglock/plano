@@ -42,7 +42,7 @@ final class StripController: NSObject {
     private let observer = TilingWindowObserver()
     private let gestures = StripGestures()
     private let tabs = StripTabs()
-    private let pill = StripPill()
+    let pill = StripPill()
     private let dragPreview = TilingDragPreview()
 
     private var strips: [String: ScrollStrip] = [:]
@@ -998,7 +998,24 @@ final class StripController: NSObject {
             let shown = column.windows.prefix(3).filter { live[$0] != nil }
             return StripPill.Item(windows: shown, icons: shown.compactMap { live[$0].flatMap(icon) },
                            isFocused: index == strip.focusedColumn, isInView: inView.contains(index))
-        }, on: display.visible, titleOf: { [weak self] in self?.title(of: $0) ?? "" }) { [weak self] in self?.go(to: $0) }
+        }, on: display.visible, titleOf: { [weak self] in self?.title(of: $0) ?? "" },
+           onMove: { [weak self] in self?.move($0, to: $1) }) { [weak self] in self?.go(to: $0) }
+    }
+
+    /// An icon dragged to another place in the pill: its column goes there on the strip.
+    private func move(_ id: ID, to place: Int) {
+        guard isOn, swipe == nil, !isPaused(), let uuid = owner(of: id), let old = strips[uuid],
+              let display = screens.first(where: { $0.uuid == uuid }) else { return }
+        var strip = old
+        if strip.moveColumn(of: id, to: place) {
+            strip.reveal(in: space(display))
+            history.append((uuid, old))
+            if history.count > 20 { history.removeFirst() }
+            strips[uuid] = strip
+            present(animated: true)
+            save()
+        }
+        showPill(on: display)
     }
 
     private func title(of id: ID) -> String {

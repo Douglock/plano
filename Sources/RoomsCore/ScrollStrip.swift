@@ -250,6 +250,33 @@ public struct ScrollStrip: Equatable, Codable, Sendable {
         return true
     }
 
+    /// Moves the column of a window to another place among those shown. The window in use
+    /// stays the one in use.
+    @discardableResult
+    public mutating func moveColumn(of id: ID, to place: Int) -> Bool {
+        let all = shown
+        guard let from = all.firstIndex(where: { $0.windows.contains(id) }), all.indices.contains(place), place != from,
+              let at = index(of: all[from]) else { return false }
+        let column = columns.remove(at: at)
+        guard let beside = index(of: all[place]) else { columns.insert(column, at: at); return false }
+        columns.insert(column, at: place > from ? beside + 1 : beside)
+        return true
+    }
+
+    /// The place a mark dragged along a row takes: it changes once the mark covers half
+    /// of a neighbour.
+    /// - Parameters:
+    ///   - start: where the dragged mark starts now, from the start of the row.
+    ///   - others: the widths of the other marks, in order.
+    public static func place(at start: CGFloat, among others: [CGFloat], gap: CGFloat) -> Int {
+        var x: CGFloat = 0, place = 0
+        for width in others {
+            if x + width / 2 < start { place += 1 }
+            x += width + gap
+        }
+        return place
+    }
+
     /// Joins the focused window to the column on its left, or on its right when it is
     /// already the first.
     @discardableResult

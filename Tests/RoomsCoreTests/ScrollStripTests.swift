@@ -355,3 +355,37 @@ private func strip(_ ids: [UInt32], share: Double = 0.5) -> ScrollStrip {
     widths.note(.nan, of: "mail", on: "laptop", full: 1668)
     #expect(widths.share(of: "mail", on: "laptop", full: 1668) == nil)
 }
+
+@Test func aDraggedIconMovesItsColumn() {
+    var s = strip([1, 2, 3, 4])
+    s.setFocus(1)
+    // The last one to the middle, and the window in use stays in use.
+    var moved = s.moveColumn(of: 4, to: 1)
+    #expect(moved)
+    #expect(s.windows == [1, 4, 2, 3] && s.focus == 1)
+    moved = s.moveColumn(of: 1, to: 3)
+    #expect(moved)
+    #expect(s.windows == [4, 2, 3, 1] && s.focus == 1)
+    for (id, place) in [(1, 3), (1, 4), (9, 0)] as [(UInt32, Int)] {
+        moved = s.moveColumn(of: id, to: place)
+        #expect(!moved)
+    }
+    // A minimized window between them keeps its place.
+    s = strip([1, 2, 3, 4])
+    s.sync(present: [1, 3, 4])
+    moved = s.moveColumn(of: 4, to: 0)
+    #expect(moved)
+    #expect(s.shown.flatMap(\.windows) == [4, 1, 3])
+    s.sync(present: [1, 2, 3, 4])
+    #expect(s.windows == [4, 1, 2, 3])
+}
+
+@Test func aDraggedIconTakesAPlaceOnceItCoversHalfANeighbour() {
+    let others: [CGFloat] = [36, 36, 36]
+    #expect(ScrollStrip.place(at: 0, among: others, gap: 4) == 0)
+    #expect(ScrollStrip.place(at: 17, among: others, gap: 4) == 0)
+    #expect(ScrollStrip.place(at: 19, among: others, gap: 4) == 1)
+    #expect(ScrollStrip.place(at: 80, among: others, gap: 4) == 2)
+    #expect(ScrollStrip.place(at: 120, among: others, gap: 4) == 3)
+    #expect(ScrollStrip.place(at: 50, among: [], gap: 4) == 0)
+}
