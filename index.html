@@ -18,7 +18,7 @@
 <link rel="icon" href="icon.png">
 <script>
 const PLANO = {
-  version: "0.9.0",
+  version: "0.9.1",
   support: ""               // e-mail de suporte (aparece no rodapé quando preenchido)
 };
 </script>
@@ -87,6 +87,9 @@ const PLANO = {
                 background: repeating-linear-gradient(to bottom, rgba(91,84,112,.13) 0 6px, transparent 6px 15px); border-radius: 3px; }
   .win.gone { opacity: 0; transform: scale(.86); }
   .win.lift { box-shadow: 0 0 0 2px #b9a6ff, 0 22px 40px -18px rgba(0,0,0,.6); }
+  /* na cena da faixa de janelas o Organizador Visual descansa */
+  .strip { transition: opacity .4s; }
+  .desk.rolling .strip { opacity: 0; }
   /* posições iniciais (bagunça); o roteiro em JS move as janelas */
   .desk .w1 { left: 22%; top: 12%; width: 46%; height: 52%; }
   .desk .w2 { left: 38%; top: 30%; width: 44%; height: 50%; }
@@ -264,6 +267,9 @@ const PLANO = {
         <span lang="pt">Tudo o que o Plano faz está a um atalho ou a um clique, e toda organização pode ser desfeita.</span>
       </p>
       <div class="grid">
+        <div class="card" style="grid-column: 1 / -1"><span class="k">⌃⌥0</span>
+          <h3><span lang="en">Window strip</span><span lang="pt">Faixa de janelas</span></h3>
+          <p><span lang="en">Windows stand side by side on a strip that can be wider than your display, each at its own width. Move along it with three fingers, the mouse's side wheel or the keyboard, or click a window in the row of icons. Turn it off and every window goes back to where it was.</span><span lang="pt">As janelas ficam lado a lado numa faixa que pode ser mais larga que a tela, cada uma na sua largura. Ande por ela com três dedos, com a roda lateral do mouse ou pelo teclado, ou clique numa janela na fileira de ícones. Ao desligar, cada janela volta para onde estava.</span></p></div>
         <div class="card"><span class="k">⌃⌥O</span>
           <h3><span lang="en">Arrange the desk</span><span lang="pt">Organizar a mesa</span></h3>
           <p><span lang="en">One shortcut lays out the visible windows. Pick the default for 2, 3 and 4 or more windows.</span><span lang="pt">Um atalho distribui as janelas visíveis. Escolha o padrão para 2, 3 e 4 ou mais janelas.</span></p></div>
@@ -334,11 +340,11 @@ const PLANO = {
         <details><summary><span lang="en">Why does it ask for Accessibility access?</span><span lang="pt">Por que ele pede acesso de Acessibilidade?</span></summary>
           <p><span lang="en">macOS only lets an app move and resize other apps' windows with that permission. Plano uses it for nothing else.</span><span lang="pt">O macOS só deixa um app mover e redimensionar janelas de outros apps com essa permissão. O Plano não a usa para mais nada.</span></p></details>
         <details><summary><span lang="en">What data does Plano keep?</span><span lang="pt">Que dados o Plano guarda?</span></summary>
-          <p><span lang="en">Your saved workspaces and a local recovery log, which can include app names and window titles. They stay in your Mac's Library folder and are never sent anywhere.</span><span lang="pt">Seus espaços salvos e um registro local de recuperação, que pode incluir nomes de apps e títulos de janelas. Ficam na pasta Biblioteca do seu Mac e não são enviados a lugar nenhum.</span></p></details>
+          <p><span lang="en">Your saved workspaces and a local recovery log, which can include app names and window titles. They stay in your Mac's Library folder and are never sent anywhere. Plano only goes online when you check for updates, to ask GitHub for the latest version.</span><span lang="pt">Seus espaços salvos e um registro local de recuperação, que pode incluir nomes de apps e títulos de janelas. Ficam na pasta Biblioteca do seu Mac e não são enviados a lugar nenhum. O Plano só usa a internet quando você busca atualizações, para perguntar ao GitHub qual é a versão mais recente.</span></p></details>
         <details><summary><span lang="en">Why does macOS warn me when I open it?</span><span lang="pt">Por que o macOS mostra um aviso ao abrir?</span></summary>
           <p><span lang="en">Plano isn't notarized by Apple, which needs a paid developer account. Close the message, open System Settings → Privacy &amp; Security and click Open Anyway. You can also read the code and build it yourself.</span><span lang="pt">O Plano não é autenticado pela Apple, o que exige uma conta paga de desenvolvedor. Feche o aviso, abra Ajustes do Sistema → Privacidade e Segurança e clique em Abrir Mesmo Assim. Você também pode ler o código e compilar.</span></p></details>
         <details><summary><span lang="en">How do updates work?</span><span lang="pt">Como funcionam as atualizações?</span></summary>
-          <p><span lang="en">Download the latest version and replace the app in Applications. Your saved workspaces stay where they are. macOS may ask for the window permission again.</span><span lang="pt">Baixe a versão mais recente e troque o app em Aplicativos. Os seus espaços salvos continuam no lugar. O macOS pode pedir de novo a permissão das janelas.</span></p></details>
+          <p><span lang="en">In Plano's menu, choose Tools → Check for Updates. If there is a new version, download it, quit Plano and replace the app in Applications. On 0.9.0 or earlier, download the latest version from this page instead. Your saved workspaces stay where they are. macOS may ask for the window permission again.</span><span lang="pt">No menu do Plano, escolha Ferramentas → Buscar atualizações. Se houver uma versão nova, baixe, encerre o Plano e troque o app em Aplicativos. Na 0.9.0 ou anterior, baixe a versão mais recente nesta página. Os seus espaços salvos continuam no lugar. O macOS pode pedir de novo a permissão das janelas.</span></p></details>
         <details><summary><span lang="en">Is it really free?</span><span lang="pt">É grátis mesmo?</span></summary>
           <p><span lang="en">Yes. The code is under the MIT License, so you can use it, change it and share it. Support is optional and doesn't unlock anything.</span><span lang="pt">Sim. O código está sob a licença MIT: você pode usar, mudar e compartilhar. O apoio é opcional e não libera nada a mais.</span></p></details>
         <details><summary><span lang="en">Does it work with Stage Manager?</span><span lang="pt">Funciona com o Organizador Visual?</span></summary>
@@ -370,7 +376,8 @@ const PLANO = {
 
 <script>
   const root = document.documentElement;
-  const saved = new URLSearchParams(location.search).get("lang") || localStorage.getItem("plano-lang");
+  let saved = new URLSearchParams(location.search).get("lang");
+  if (!saved) { try { saved = localStorage.getItem("plano-lang"); } catch (e) {} }
   function setLang(lang) {
     root.dataset.lang = lang; root.lang = lang === "pt" ? "pt-BR" : "en";
     document.title = lang === "pt" ? "Plano — layouts de janelas para Mac" : "Plano — window layouts for Mac";
@@ -392,7 +399,7 @@ const PLANO = {
   document.getElementById("version").textContent = PLANO.version;
   if (PLANO.support) { const s = document.getElementById("support"); s.hidden = false; s.href = "mailto:" + PLANO.support; s.textContent = PLANO.support; }
 
-  // Demonstração: cinco cenas com as funções do Plano, em repetição; as abas escolhem a cena.
+  // Demonstração: seis cenas com as funções do Plano, em repetição; as abas escolhem a cena.
   const desk = document.getElementById("desk");
   const W = {}; desk.querySelectorAll("[data-w]").forEach(el => W[el.dataset.w] = el);
   const ghosts = [...desk.querySelectorAll(".ghost")];
@@ -408,6 +415,10 @@ const PLANO = {
     grid: { w1: [12.5,0,43,49], w2: [57,0,43,49], w3: [12.5,51,43,49], w4: [57,51,43,49] },
     ws:   { w1: [12.5,0,43,100], w2: [57,0,43,100], w3: "park", w4: null },
     cols: { w1: [12.5,0,28.5,100], w2: [42,0,28.5,100], w3: [71.5,0,28.5,100], w4: null },
+    // Faixa de janelas: passa das bordas da tela. No meio abre a w4; depois rola para os lados.
+    roll:  { w1: [0,0,49.2,100], w2: [50.8,0,38,100], w3: [90.4,0,49.2,100], w4: null },
+    rollN: { w1: [-38.8,0,49.2,100], w2: [12,0,38,100], w4: [51.6,0,48.4,100], w3: [101.6,0,49.2,100] },
+    rollR: { w1: [-90,0,49.2,100], w2: [-40,0,38,100], w4: [0.4,0,48.4,100], w3: [50.4,0,49.6,100] },
     rows: { w1: [12.5,0,87.5,32.5], w2: [12.5,33.75,87.5,32.5], w3: [12.5,67.5,87.5,32.5], w4: null },
   };
   const put = (el, [l, tp, w, h]) => Object.assign(el.style, { left: l + "%", top: tp + "%", width: w + "%", height: h + "%" });
@@ -441,7 +452,14 @@ const PLANO = {
       .map(([c, n, k], i) => `<div class="lay ${on === i ? "on" : ""}"><div class="ico ${c}">${"<i></i>".repeat(k)}</div>${n}</div>`).join("") + "</div>";
   const palette = html => { if (html) pal.innerHTML = html; pal.classList.toggle("show", !!html); };
 
+  const rolling = on => desk.classList.toggle("rolling", on);
+
   const scenes = [
+    { tab: t("Window strip", "Faixa de janelas"), k: "⌃⌥0", dur: 8200,
+      cap: t("⌃⌥0 puts your windows side by side, past the edge of the screen. A new one opens beside yours and nothing else shrinks.", "⌃⌥0 põe as janelas lado a lado, além da borda da tela. A nova abre ao lado da sua e nenhuma encolhe."),
+      run: at => { rolling(true); apply("mess"); at(800, () => keys(kb("⌃⌥0"))); at(1200, () => apply("roll")); at(2200, () => keys(null));
+        at(2700, () => { keys(t("A new window opens", "Uma janela nova abre")); apply("rollN"); }); at(4300, () => keys(null));
+        at(4700, () => { keys(t("← Three fingers", "← Três dedos")); apply("rollR"); }); at(6000, () => { keys(t("Three fingers →", "Três dedos →")); apply("rollN"); }); at(7500, () => keys(null)); } },
     { tab: t("Arrange", "Organizar"), k: "⌃⌥O", dur: 5600,
       cap: t("⌃⌥O lays out the visible windows and stops right before the Stage Manager strip.", "⌃⌥O distribui as janelas visíveis e para logo antes da faixa do Organizador Visual."),
       run: at => { apply("mess"); at(900, () => keys(kb("⌃⌥O"))); at(1300, () => { apply("main"); strip(true); }); at(2300, () => keys(null)); at(5000, () => strip(false)); } },
@@ -450,7 +468,7 @@ const PLANO = {
       run: at => { apply("main"); keys(`<span class="dot"></span>${t("Automatic tiling on", "Mosaico automático ligado")}`);
         at(900, () => apply("pop")); at(1900, () => apply("grid")); at(3900, () => apply("main")); at(5400, () => keys(null)); } },
     { tab: t("Workspaces", "Espaços"), k: "⌃⌥P", dur: 6600,
-      cap: t("⌃⌥P lists your saved workspaces. Pick one and its windows return to their spots; the rest waits in the strip.", "⌃⌥P lista seus espaços salvos. Escolha um e as janelas voltam para o lugar; o resto espera na faixa."),
+      cap: t("⌃⌥P lists your saved workspaces. Pick one and its windows return to their spots; the rest waits in the Stage Manager strip.", "⌃⌥P lista seus espaços salvos. Escolha um e as janelas voltam para o lugar; o resto espera no Organizador Visual."),
       run: at => { apply("main"); at(600, () => { keys(kb("⌃⌥P")); palette(wsPalette(false, 0)); });
         at(1500, () => palette(wsPalette(true, 1))); at(2600, () => { palette(null); keys(null); apply("ws"); strip(true); }); at(5900, () => strip(false)); } },
     { tab: t("Layouts", "Layouts"), k: "", dur: 7000,
@@ -475,7 +493,7 @@ const PLANO = {
   function play(i) {
     timers.forEach(clearTimeout); timers = []; current = i;
     const at = (ms, fn) => timers.push(setTimeout(fn, reduced ? 0 : ms));
-    keys(null); palette(null); preview(null); strip(false);
+    keys(null); palette(null); preview(null); strip(false); rolling(false);
     cap.innerHTML = scenes[i].cap;
     btns.forEach((b, j) => {
       b.setAttribute("aria-selected", j === i); const bar = b.querySelector(".bar");
