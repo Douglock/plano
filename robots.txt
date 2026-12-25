@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://plano.theds.com.br/sitemap.xml
