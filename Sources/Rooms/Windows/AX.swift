@@ -11,7 +11,7 @@ enum AX {
 
     static var permissionLocation: String {
         if #available(macOS 27.3, *) {
-            return L("Privacidade e Segurança → System & App Protection Override", "Privacy & Security → System & App Protection Override")
+            return L("Privacidade e Segurança → Ignorar Proteção do Sistema e dos Apps", "Privacy & Security → System & App Protection Override")
         }
         return L("Privacidade e Segurança → Acessibilidade", "Privacy & Security → Accessibility")
     }
@@ -23,6 +23,10 @@ enum AX {
             windowList(app(running.processIdentifier)) != nil
         }
     }
+
+    /// Windows don't inherit the short wait `app(_:)` sets: without this, one hung app
+    /// could hold Plano for the 6 seconds macOS allows by default.
+    static func limitWaits() { AXUIElementSetMessagingTimeout(AXUIElementCreateSystemWide(), 1) }
 
     static func windowList(_ app: AXUIElement) -> [AXUIElement]? {
         attribute(app, kAXWindowsAttribute)

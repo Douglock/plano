@@ -22,6 +22,10 @@ enum RegularApps {
             known = NSWorkspace.shared.runningApplications.filter { $0.activationPolicy == .regular && $0 != .current }
             readAt = now
         }
+        #if DEBUG
+        // Development builds can keep to one app and leave the other windows alone.
+        if let only = UserDefaults.standard.string(forKey: "stripOnly") { return known.filter { !$0.isTerminated && $0.bundleIdentifier == only } }
+        #endif
         return known.filter { !$0.isTerminated && $0.activationPolicy == .regular }
     }
 

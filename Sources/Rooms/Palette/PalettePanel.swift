@@ -31,8 +31,8 @@ final class PalettePanel: NSPanel {
     var onCommandT: (() -> Void)?
     /// ⌥1…⌥9: leave that window of the desk out, or bring it back. False: not handled.
     var onOptionDigit: ((Int) -> Bool)?
-    /// ⌘⌫: delete the selected room.
-    var onCommandDelete: (() -> Void)?
+    /// ⌘⌫: delete the selected room. False: not handled, so it clears the field as usual.
+    var onCommandDelete: (() -> Bool)?
     /// ⌘Z: bring back the room just deleted.
     var onCommandZ: (() -> Void)?
 
@@ -52,8 +52,8 @@ final class PalettePanel: NSPanel {
             onCommandDigit?(n)
             return true
         }
-        if event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command, event.keyCode == 51 { // ⌫
-            onCommandDelete?()
+        if event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command, event.keyCode == 51, // ⌫
+           onCommandDelete?() == true {
             return true
         }
         if event.modifierFlags.intersection(.deviceIndependentFlagsMask) == .command, event.charactersIgnoringModifiers == "z",

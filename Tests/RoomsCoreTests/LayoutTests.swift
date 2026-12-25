@@ -289,3 +289,10 @@ private func overlap(_ f: [CGRect]) -> CGFloat {
     #expect(Tiler.fits(count: 2, kind: .rows, in: area, mins: minimums))
     #expect(!Tiler.fits(count: 2, kind: .rows, in: CGRect(origin: area.origin, size: CGSize(width: area.width, height: 900)), mins: minimums))
 }
+
+@Test func turningTilingOnKeepsWindowsOnTheirSide() {
+    let slots = [CGRect(x: 0, y: 0, width: 500, height: 900), CGRect(x: 512, y: 0, width: 500, height: 900)]
+    let right = CGRect(x: 600, y: 100, width: 400, height: 400), left = CGRect(x: 20, y: 50, width: 400, height: 400)
+    #expect(Tiler.seating([right, left], in: slots) == [1, 0])
+    #expect(Tiler.seating([left, right], in: slots) == [0, 1])
+}

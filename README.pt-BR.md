@@ -34,7 +34,7 @@ PLANO_SIGN_IDENTITY="Apple Development: Seu Nome" make dmg
 ## Uso
 
 1. Abra `Plano.app` em **Aplicativos**.
-2. Clique em **Abrir Ajustes**. No macOS 27.3, adicione o Plano em **Privacidade e Segurança → System & App Protection Override**. Se houver a opção de escolher apps específicos, selecione os apps que quer organizar. Nas versões anteriores, use **Acessibilidade**. Ao voltar, clique em **Verificar acesso** se a confirmação ainda não estiver visível.
+2. Clique em **Abrir Ajustes**. No macOS 27.3, adicione o Plano em **Privacidade e Segurança → Ignorar Proteção do Sistema e dos Apps**. Se houver a opção de escolher apps específicos, selecione os apps que quer organizar. Nas versões anteriores, use **Acessibilidade**. O guia percebe sozinho quando você liberar.
 3. Use **Control + Option + P** ou o ícone do Plano na barra de menus. Digite o nome de um espaço, pressione Return, selecione as janelas e clique em **Criar espaço**. O atalho atual aparece no menu.
 4. Clique em um espaço no menu do Plano ou escolha um espaço na paleta e pressione Return. O Plano tenta trazer janelas abertas de outra Mesa quando o macOS permite mover o grupo inteiro do app e o grupo faz parte do espaço salvo. Tab alterna entre layouts compatíveis com as janelas e o monitor. Use **Mostrar todas as janelas** na barra de menus para trazer de volta as janelas ocultas ou deslocadas pelo Plano.
 
@@ -45,6 +45,8 @@ Com o mosaico automático ligado, foque uma janela e use **Layouts rápidos → 
 Pressione **Control + Option + 0** para ligar a **Faixa de janelas**. As janelas ficam lado a lado numa faixa que pode ser mais larga que o monitor: a nova abre ao lado da atual e nenhuma outra muda de tamanho. Ande por ela com **Control + Option + ← e →**, com três dedos para o lado no trackpad ou com a roda lateral do mouse. Com **Option**, dois dedos ou a roda comum também servem. Enquanto a faixa anda, uma fileira de ícones aparece embaixo: passe o mouse para ver o nome da janela e clique para ir até ela. Cada app abre na última largura que você deu a ele. **Control + Option + R** troca a largura, **S** empilha, **T** mostra a pilha em abas e **L** solta a janela da faixa. Os desenhos do menu montam a faixa de uma vez. Arraste uma janela pelo título para mudá-la de lugar, ou solte sobre o meio de outra para empilhar. Todos os atalhos mudam em **Configurações → Atalhos**. Ao desligar, cada janela volta para onde estava. O Organizador Visual do macOS põe cada janela nova num palco separado, então o Plano pergunta se pode pausá-lo enquanto a faixa estiver ligada.
 
 Pressione **Control + Option + O** (ou **Organizar mesa** no menu) para organizar as janelas visíveis com o layout padrão. Em **Configurações**, escolha o padrão para 2 janelas, 3 janelas e 4 ou mais. Se o padrão não couber no monitor, o Plano usa o primeiro layout que cabe.
+
+Na paleta, digite o nome de uma janela ou de um app e pressione Return para ir até ela, mesmo minimizada, oculta ou fora da vista na faixa.
 
 Na paleta, **Mesa atual** mostra um ícone por janela. Clique num ícone, ou use **Option + 1 a 9**, para deixar a janela fora do layout ou incluí-la de volta. Com mais de 12 janelas, a seleção volta a ser um menu.
 

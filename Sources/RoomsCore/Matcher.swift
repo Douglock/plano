@@ -39,6 +39,22 @@ public enum Matcher {
         }
     }
 
+    /// The windows whose app or title starts like what you typed, best first. Loose
+    /// matches are left out: a window must never come before the space you meant to name.
+    public static func windows(_ query: String, in windows: [(app: String, title: String)]) -> [Int] {
+        let q = fold(query).trimmingCharacters(in: .whitespaces)
+        guard q.count >= 2 else { return [] }
+        return windows.enumerated().compactMap { index, window -> (index: Int, score: Double)? in
+            let best = [window.title, window.app, window.app + " " + window.title].compactMap { score(q, fold($0)) }.max()
+            return best.flatMap { $0 >= sure ? (index, $0) : nil }
+        }
+        .sorted { ($1.score, $0.index) < ($0.score, $1.index) }
+        .map(\.index)
+    }
+
+    /// From this score on, what you typed starts a word of the name or its initials.
+    public static let sure = 0.7
+
     /// Scores one folded query against one folded candidate, or nil when it doesn't match.
     static func score(_ q: String, _ c: String) -> Double? {
         guard !q.isEmpty, !c.isEmpty else { return nil }

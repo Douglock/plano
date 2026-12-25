@@ -12,6 +12,9 @@ final class PaletteController: NSObject, NSTextFieldDelegate, NSWindowDelegate {
     var willShow: () -> Void = {}
     var onChoose: (Room) -> Void = { _ in }
     var onSave: (String) -> Void = { _ in }
+    /// The windows open now, on every display, to go to one by name.
+    var windows: () -> [LiveWindow] = { [] }
+    var onGo: (LiveWindow) -> Void = { _ in }
     var onTest: () -> Void = {}
     var onArrange: (WindowEngine.DesktopLayout) -> Void = { _ in }
     var layoutsForDesktop: (WindowEngine.DesktopWindows, Set<CGWindowID>) -> [WindowEngine.DesktopLayout] = { _, _ in [] }
@@ -56,6 +59,7 @@ final class PaletteController: NSObject, NSTextFieldDelegate, NSWindowDelegate {
 
     private enum Item {
         case room(Room)
+        case window(LiveWindow)
         case save(String)
     }
 
@@ -65,6 +69,7 @@ final class PaletteController: NSObject, NSTextFieldDelegate, NSWindowDelegate {
 
     private let width: CGFloat = 600
     private let maxRows = 7
+    private let maxWindows = 5
     private let panel = PalettePanel()
     private let field = NSTextField()
     private let divider = NSBox()
@@ -162,6 +167,11 @@ final class PaletteController: NSObject, NSTextFieldDelegate, NSWindowDelegate {
             return
         }
         onPreview(room)
+    }
+
+    /// The windows were read after typing had started: list the ones that match.
+    func refreshResults() {
+        if panel.isVisible, !field.stringValue.isEmpty { update(keepSelection: selected) }
     }
 
     func setDesktopWindows(_ desktop: WindowEngine.DesktopWindows?) {
@@ -355,8 +365,9 @@ final class PaletteController: NSObject, NSTextFieldDelegate, NSWindowDelegate {
         panel.onCommandT = { [weak self] in self?.onTest() }
         panel.onOptionDigit = { [weak self] n in self?.toggleChip(n - 1) ?? false }
         panel.onCommandDelete = { [weak self] in
-            guard let self, selected < items.count, case .room(let room) = items[selected] else { return }
+            guard let self, field.stringValue.isEmpty, selected < items.count, case .room(let room) = items[selected] else { return false }
             delete(room)
+            return true
         }
         panel.onCommandZ = { [weak self] in
             guard let self, onUndo(), isVisible else { return }
@@ -391,11 +402,11 @@ final class PaletteController: NSObject, NSTextFieldDelegate, NSWindowDelegate {
         field.drawsBackground = false
         field.focusRingType = .none
         field.font = .systemFont(ofSize: 23, weight: .medium)
-        field.placeholderString = L("Buscar ou criar um espaço", "Find or create a space")
+        field.placeholderString = L("Ir a uma janela, buscar ou criar um espaço", "Go to a window, find or create a space")
         field.cell?.usesSingleLineMode = true
         field.cell?.isScrollable = true
         field.delegate = self
-        field.setAccessibilityLabel(L("Buscar espaços", "Find spaces"))
+        field.setAccessibilityLabel(L("Buscar janelas e espaços", "Find windows and spaces"))
         let fieldRow = NSStackView(views: [badge, field])
         fieldRow.spacing = 12
         fieldRow.alignment = .centerY
@@ -513,26 +524,12 @@ final class PaletteController: NSObject, NSTextFieldDelegate, NSWindowDelegate {
             let all = rooms()
             let matches = Matcher.rank(query, rooms: all, recency: recency()).prefix(maxRows)
             let current = currentRoomID()
-            for match in matches {
-                let room = match.room
-                let index = rows.count
-                // The icons already show which apps; the words stay short.
-                let count = room.windows.isEmpty
-                    ? (room.apps.isEmpty ? L("Sem apps", "No apps") : (room.apps.count == 1 ? "1 app" : "\(room.apps.count) apps"))
-                    : (room.windows.count == 1 ? L("1 janela", "1 window") : L("\(room.windows.count) janelas", "\(room.windows.count) windows"))
-                let detail = [room.kind, count].compactMap { $0 }.joined(separator: " · ")
-                var bundles: [String] = []
-                for id in room.windows.map(\.bundleID) + room.apps.map(\.bundleID) where !bundles.contains(id) { bundles.append(id) }
-                items.append(.room(room))
-                rows.append(ResultRow(title: room.name, detail: detail, icons: bundles.compactMap(icon),
-                                      accessory: Optional([room.id == current ? L("Ativo", "Active") : nil, shortcutFor(room).map { "⌃⌥\($0)" }]
-                                          .compactMap { $0 }.joined(separator: "   ")).flatMap { $0.isEmpty ? nil : $0 }, interactive: true))
-                rows[index].onDelete = { [weak self] in self?.delete(room) }
-                rows[index].onEdit = { [weak self] in
-                    self?.hide()
-                    self?.onSave(room.name)
-                }
-            }
+            let open = windows()
+            let found = Matcher.windows(query, in: open.map { ($0.app.localizedName ?? $0.bundleID, $0.title) }).prefix(maxWindows).map { open[$0] }
+            // Windows come after the spaces you clearly named and before the loose matches.
+            for match in matches where query.isEmpty || match.score >= Matcher.sure { addRow(for: match.room, current: current) }
+            for window in found where rows.count < maxRows { addRow(for: window) }
+            for match in matches where !query.isEmpty && match.score < Matcher.sure && rows.count < maxRows { addRow(for: match.room, current: current) }
 
             // Any name can become a room: pick its windows. An existing name edits that room.
             let name = query.trimmingCharacters(in: .whitespaces)
@@ -562,6 +559,44 @@ final class PaletteController: NSObject, NSTextFieldDelegate, NSWindowDelegate {
         selected = min(keepSelection, max(items.count - 1, 0))
         refreshSelection()
         resize()
+    }
+
+    #if DEBUG
+    /// For development builds: types into the field, or presses Return.
+    func type(_ text: String?) {
+        guard let text else { choose(); return }
+        field.stringValue = text
+        update()
+    }
+    #endif
+
+    private func addRow(for room: Room, current: String?) {
+        let index = rows.count
+        // The icons already show which apps; the words stay short.
+        let count = room.windows.isEmpty
+            ? (room.apps.isEmpty ? L("Sem apps", "No apps") : (room.apps.count == 1 ? "1 app" : "\(room.apps.count) apps"))
+            : (room.windows.count == 1 ? L("1 janela", "1 window") : L("\(room.windows.count) janelas", "\(room.windows.count) windows"))
+        let detail = [room.kind, count].compactMap { $0 }.joined(separator: " · ")
+        var bundles: [String] = []
+        for id in room.windows.map(\.bundleID) + room.apps.map(\.bundleID) where !bundles.contains(id) { bundles.append(id) }
+        items.append(.room(room))
+        rows.append(ResultRow(title: room.name, detail: detail, icons: bundles.compactMap(icon),
+                              accessory: Optional([room.id == current ? L("Ativo", "Active") : nil, shortcutFor(room).map { "⌃⌥\($0)" }]
+                                  .compactMap { $0 }.joined(separator: "   ")).flatMap { $0.isEmpty ? nil : $0 }, interactive: true))
+        rows[index].onDelete = { [weak self] in self?.delete(room) }
+        rows[index].onEdit = { [weak self] in
+            self?.hide()
+            self?.onSave(room.name)
+        }
+    }
+
+    private func addRow(for window: LiveWindow) {
+        let app = window.app.localizedName ?? window.bundleID
+        let state = window.isMinimized ? L("Minimizada", "Minimized") : window.app.isHidden ? L("Oculta", "Hidden") : nil
+        items.append(.window(window))
+        rows.append(ResultRow(title: window.title.isEmpty ? app : window.title,
+                              detail: [window.title.isEmpty || window.title == app ? L("Janela", "Window") : app, state].compactMap { $0 }.joined(separator: " · "),
+                              icons: icon(window.bundleID).map { [$0] } ?? [], accessory: L("Ir", "Go"), interactive: true))
     }
 
     private func select(_ i: Int, preview: Bool = true) {
@@ -623,6 +658,9 @@ final class PaletteController: NSObject, NSTextFieldDelegate, NSWindowDelegate {
         case .room(let room):
             hide(keepPreview: true)
             onChoose(room)
+        case .window(let window):
+            hide()
+            onGo(window)
         case .save(let name):
             hide()
             onSave(name)

@@ -27,6 +27,8 @@ final class WindowEngine {
         var missing: [String] = []
         var otherDesktop: [String] = []
         var milliseconds = 0
+        /// The layout asked for doesn't work here now, so Auto took its place.
+        var usedAuto = false
         /// Where each of the room's windows was put.
         var frames: [(LiveWindow, CGRect)] = []
     }
@@ -213,7 +215,9 @@ final class WindowEngine {
     }
 
     enum DesktopLayoutResult {
-        case applied(Int), unchanged, unavailable, desktopChanged, couldNotFit, restorationIncomplete
+        case applied(Int), unchanged, unavailable, desktopChanged, restorationIncomplete
+        /// The app whose window refused its place.
+        case couldNotFit(String?)
     }
 
     func visibleTilingContext(_ snapshot: Snapshot, on display: String? = nil, includingStrip: Bool = false) -> DesktopWindows? {
@@ -318,7 +322,7 @@ final class WindowEngine {
             return previewed == nil ? .unavailable : .desktopChanged
         }
         let (screen, windows) = (desktop.screen, desktop.windows)
-        let targets: [(window: LiveWindow, frame: CGRect)]
+        var targets: [(window: LiveWindow, frame: CGRect)]
         if let previewed {
             let current = Dictionary(grouping: windows, by: \.windowID)
             guard screen.frame == previewed.screen.frame, desktop.ids == previewed.desktop.ids else {
@@ -350,21 +354,35 @@ final class WindowEngine {
         let original = targets.map { ($0.window, $0.window.frame) }
         for (window, frame) in changes { move(window, to: frame) }
 
-        // Allow apps to finish animated resizing before validating the group.
         var actual: [(LiveWindow, CGRect)] = []
-        for _ in 0..<3 {
-            try? await Task.sleep(for: .milliseconds(125))
-            actual = targets.compactMap { window, frame in
-                guard let result = AX.frame(window.element), close(result, frame) else { return nil }
-                return (window, result)
+        for attempt in 0..<3 {
+            if attempt > 0 {
+                if await learnMinimums(from: targets.map { ($0.window, $0.frame) }) {
+                    // An app went no smaller than this: lay the windows out again around it.
+                    guard let plan = desktopLayout(kind, in: desktop, windows: targets.map(\.window)) else { break }
+                    targets = plan.placements
+                    for (window, frame) in targets { move(window, to: frame) }
+                } else if attempt > 1 {
+                    break
+                }
             }
-            if actual.count == targets.count && Tiler.isClean(actual.map { $0.1 }, in: screen.visible) {
-                quickLayoutUndo = original
-                tilingUndoOrder = nil
-                didPlace(actual, screen)
-                return .applied(changes.count)
+            // Allow apps to finish animated resizing before validating the group.
+            for _ in 0..<3 {
+                try? await Task.sleep(for: .milliseconds(125))
+                actual = targets.compactMap { window, frame in
+                    guard let result = AX.frame(window.element), fits(result, frame, bundleID: window.bundleID) else { return nil }
+                    return (window, result)
+                }
+                if actual.count == targets.count && Tiler.isClean(actual.map { $0.1 }, in: screen.visible) {
+                    quickLayoutUndo = original
+                    tilingUndoOrder = nil
+                    didPlace(actual, screen)
+                    return .applied(changes.count)
+                }
             }
         }
+        let placed = Set(actual.compactMap { $0.0.windowID })
+        let refused = targets.first { !placed.contains($0.window.windowID ?? 0) }?.window.app.localizedName
 
         for (window, frame) in original { move(window, to: frame) }
         try? await Task.sleep(for: .milliseconds(125))
@@ -377,7 +395,7 @@ final class WindowEngine {
             tilingUndoOrder = nil
             return .restorationIncomplete
         }
-        return .couldNotFit
+        return .couldNotFit(refused)
     }
 
     func undoQuickLayout(didPlace: ([(LiveWindow, CGRect)]) -> Void) async -> Int {
@@ -626,7 +644,7 @@ final class WindowEngine {
         for p in placements { move(p.window, to: p.rect) }
         for _ in 0..<3 {
             try? await Task.sleep(for: .milliseconds(120))
-            guard await learnMinimums(from: placements) else { break }
+            guard await learnMinimums(from: placements.map { ($0.window, $0.rect) }) else { break }
             snap = snapshot()
             planned = plan(room, in: snap, on: pick(snap))
             placements = planned.placements
@@ -709,7 +727,7 @@ final class WindowEngine {
         //    until nothing new is learned. Known minimums make this a no-op next time.
         for _ in 0..<3 {
             try? await Task.sleep(for: .milliseconds(120))
-            guard await learnMinimums(from: placements) else { break }
+            guard await learnMinimums(from: placements.map { ($0.window, $0.rect) }) else { break }
             snap = roomSnapshot()
             planned = roomPlan(snap)
             placements = planned.placements
@@ -814,6 +832,7 @@ final class WindowEngine {
         if cameBack { saveLedger() }
         report.milliseconds = Int(Date().timeIntervalSince(start) * 1000)
         report.frames = placements.map { ($0.window, $0.rect) }
+        report.usedAuto = planned.layoutFallbackReason != nil
         let fallback = planned.layoutFallbackReason.map { "; fallback: \($0)" } ?? ""
         Log.file("Arranged \(room.name) (\(planned.effectiveLayout.rawValue)): \(report.placed) placed, \(report.parked) parked, \(report.hiddenApps) apps hidden, re-applied [\(off.joined(separator: ", "))], missing [\(report.missing.joined(separator: ", "))]\(fallback) in \(report.milliseconds) ms")
         for p in placements {
@@ -950,7 +969,7 @@ final class WindowEngine {
 
     /// Compares where windows ended up with where they were sent. Returns true when
     /// a new minimum was learned (the room should be laid out again).
-    private func learnMinimums(from placements: [Placement]) async -> Bool {
+    private func learnMinimums(from placements: [(window: LiveWindow, rect: CGRect)]) async -> Bool {
         // Apps that animate their resize (Chrome, Teams) can still be mid-way on the first
         // read. Ask the stragglers once more, and only believe what they still refuse.
         let tooBig = placements.filter { p in
@@ -1022,6 +1041,23 @@ final class WindowEngine {
         move(win, to: frame)
         restoreFrames[id] = nil
         lastSnap = nil
+    }
+
+    /// Goes to a window wherever it is: hidden, minimized, set aside or on another desktop.
+    func bringForward(_ win: LiveWindow) async {
+        if win.app.isHidden {
+            show(win.app)
+            for _ in 0..<30 where win.app.isHidden { try? await Task.sleep(for: .milliseconds(20)) }
+        }
+        if win.isMinimized { AX.setBool(win.element, kAXMinimizedAttribute, false) }
+        if let id = win.windowID, ledger.entries[id] != nil {
+            unpark(win)
+            saveLedger()
+        }
+        AX.setBool(win.element, kAXMainAttribute, true)
+        AX.raise(win.element)
+        AX.setBool(AX.app(win.app.processIdentifier), kAXFrontmostAttribute, true)
+        win.app.activate()
     }
 
     /// Moves the focused window to the next display (left to right), keeping its

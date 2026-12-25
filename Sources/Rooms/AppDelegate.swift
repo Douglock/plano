@@ -112,16 +112,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         strip.inTurn = { [weak self] work in self?.inTurn(work) }
         strip.isPaused = { [weak self] in self?.palette.isVisible ?? true }
         strip.newShare = { [weak self] in self?.newColumnShare ?? 0.5 }
-        strip.knownShare = { [weak self] bundleID in
-            guard let self, remembersWidths, let share = defaults.dictionary(forKey: "stripAppShares")?[bundleID] as? Double,
-                  share.isFinite else { return nil }
-            return min(1, max(0.1, share))
+        strip.knownShare = { [weak self] bundleID, display, full in
+            guard let self, remembersWidths else { return nil }
+            return stripWidths.share(of: bundleID, on: display, full: full)
         }
-        strip.noteShare = { [weak self] bundleID, share in
+        strip.noteShare = { [weak self] bundleID, share, display, full in
             guard let self, remembersWidths else { return }
-            var all = defaults.dictionary(forKey: "stripAppShares") ?? [:]
-            all[bundleID] = share
-            defaults.set(all, forKey: "stripAppShares")
+            stripWidths.note(share, of: bundleID, on: display, full: full)
+            defaults.set(try? JSONEncoder().encode(stripWidths), forKey: "stripWidths")
         }
         engine.homeFrame = { [weak self] in self?.strip.home(of: $0) }
         HotkeyCenter.shared.onStripToggle = { [weak self] in self?.toggleStrip() }
@@ -142,6 +140,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let saved = defaults.double(forKey: "stripNewShare")
         return saved > 0 ? saved : 0.5
     }
+
+    private lazy var stripWidths = defaults.data(forKey: "stripWidths")
+        .flatMap { try? JSONDecoder().decode(ColumnWidths.self, from: $0) } ?? ColumnWidths()
 
     /// Whether an app's windows open on the strip as wide as you last made one.
     private var remembersWidths: Bool { defaults.object(forKey: "stripRemembersWidths") as? Bool ?? true }
@@ -198,6 +199,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         palette.hide()
         defaults.set(on, forKey: "scrollStrip")
+        if on { leftSpace = true }
         configureAutomaticTiling()
         // The two sets share keys: let one go before asking for the other.
         HotkeyCenter.shared.registerStripKeys([])
@@ -282,6 +284,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 view.cacheDisplay(in: view.bounds, to: image)
                 try? image.representation(using: .png, properties: [:])?.write(to: URL(fileURLWithPath: words[1]).appending(path: "\(i).png"))
             }
+        case "palette":
+            palette.show()
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [weak self] in self?.palette.type(words.dropFirst().joined(separator: " ")) }
+        case "choose": palette.type(nil)
+        case "updates": checkUpdates()
+        case "welcome":
+            showWelcome()
+            if words.last == "ask" { welcome.updateAccess(false) }
+        case "arrange": if let kind = LayoutKind(rawValue: words.last ?? "") { arrangeDesktop(kind) }
         case "page": settings.showPage(Int(words.last ?? "") ?? 0)
         case "state": break
         default: if let command = StripCommand(id: word) { Log.file("Strip test \(word): \(strip.perform(command))") }
@@ -318,12 +329,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         set { defaults.set(newValue, forKey: "currentRoom") }
     }
 
+    /// The desk was laid out some other way since the space was opened.
+    private var leftSpace = false
+    /// Spaces already said to be using Auto on a display, so it isn't said every time.
+    private var toldAuto: Set<String> = []
+
+    /// Whether the current space still is what's on the desk. One opened days ago must not
+    /// pull its windows together because a display was plugged in.
+    private var spaceIsInUse: Bool {
+        guard !leftSpace, let id = currentRoomID, let opened = recency[id] else { return false }
+        return Date().timeIntervalSince(opened) < 24 * 3600
+    }
+
     private var recency: [String: Date] {
         get { (defaults.dictionary(forKey: "roomRecency") as? [String: Double] ?? [:]).mapValues(Date.init(timeIntervalSince1970:)) }
         set { defaults.set(newValue.mapValues(\.timeIntervalSince1970), forKey: "roomRecency") }
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        AX.limitWaits()
         settings.onChange = { [weak self] in self?.changeSetting($0) }
         _ = updater   // starts the scheduled update checks
         applyDockPreference()
@@ -348,8 +372,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                 paletteSnapshot = snapshot
                 palette.setDesktopWindows(engine.visibleTilingContext(snapshot, includingStrip: true))
                 palette.refreshPreview()
+                palette.refreshResults()
             }
         }
+        palette.windows = { [unowned self] in paletteSnapshot?.windows ?? [] }
+        palette.onGo = { [unowned self] window in
+            inTurn { [unowned self] in
+                if let id = window.windowID, self.strip.go(to: id) { return }
+                await self.engine.bringForward(window)
+            }
+        }
+        welcome.onClose = { [unowned self] allowed in if allowed { defaults.set(true, forKey: "welcomed") } }
         palette.onChoose = { [unowned self] room in inTurn { await self.walk(into: room) } }
         palette.onSave = { [unowned self] name in openPicker(name: name) }
         palette.layoutsForDesktop = { [unowned self] in engine.suggestedLayouts(in: $0, including: $1) }
@@ -470,6 +503,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             openSettings()
         }
         Log.app.info("Plano started with \(self.rooms.count) rooms")
+        let displays = NSScreen.screens.map { "\(Int($0.frame.width))×\(Int($0.frame.height))" }.joined(separator: ", ")
+        Log.file("Plano \(Self.version) on macOS \(ProcessInfo.processInfo.operatingSystemVersionString); displays \(displays); access \(AX.isTrusted ? "yes" : "no"); strip \(stripOn ? "on" : "off")")
     }
 
     /// A menu bar app has no menu of its own, and without one ⌘V, ⌘C, ⌘A and ⌘Z do
@@ -594,6 +629,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             let elsewhere = arranged.otherDesktop
             let missing = Set(arranged.missing).subtracting(elsewhere).sorted()
             var details: [String] = []
+            let asked = room.layout(on: engine.activeScreenUUID())
+            if arranged.usedAuto, toldAuto.insert(room.id + engine.activeScreenUUID() + asked.rawValue).inserted {
+                details.append(L("“\(asked.localizedTitle)” não cabe aqui agora: usei o Automático", "“\(asked.localizedTitle)” doesn’t fit here now: Automatic was used"))
+            }
             // Say what stepped back, with the way to bring it all back right there.
             let (apps, others) = (arranged.hiddenApps, arranged.parked)
             if apps > 0 { details.append(apps == 1 ? L("1 app oculto", "1 app hidden") : L("\(apps) apps ocultos", "\(apps) apps hidden")) }
@@ -694,7 +733,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             guard !stripOn else { return }
             inTurn {
                 // Read the room now, in turn: a switch queued before this may have changed it.
-                guard AX.isTrusted, let room = self.rooms.first(where: { $0.id == self.currentRoomID }), !room.windows.isEmpty else { return }
+                guard AX.isTrusted, self.spaceIsInUse, let room = self.rooms.first(where: { $0.id == self.currentRoomID }), !room.windows.isEmpty else { return }
                 let result = await self.engine.relayout(room)
                 guard result.placed > 0 else { return }
                 self.toast.show(L("\(room.name) · organizado para \(result.screen)", "\(room.name) · arranged for \(result.screen)"),
@@ -756,6 +795,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func markCurrent(_ room: Room) {
         currentRoomID = room.id
+        leftSpace = false
         var r = recency
         r[room.id] = Date()
         recency = r
@@ -1319,6 +1359,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                                                            didPlace: automaticTiling.rememberManualLayout)
             switch result {
             case .applied(let count):
+                leftSpace = true
                 toast.show(L("Layout aplicado", "Layout Applied"),
                            detail: count == 1 ? L("1 janela organizada", "1 window arranged") : L("\(count) janelas organizadas", "\(count) windows arranged"),
                            action: (L("Desfazer", "Undo"), { [unowned self] in undoQuickLayout() }))
@@ -1330,8 +1371,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
                            : L("Escolha outro layout para as janelas deste monitor", "Choose a different layout for this display"))
             case .desktopChanged:
                 toast.show(L("As janelas da mesa mudaram", "The desktop windows have changed"), detail: L("Reabra a paleta para atualizar a prévia", "Reopen the palette to update the preview"))
-            case .couldNotFit:
-                toast.show(L("Uma janela não coube no layout", "A window did not fit the layout"), detail: L("As posições anteriores foram restauradas", "Previous positions were restored"))
+            case .couldNotFit(let app):
+                toast.show(app.map { L("\($0) não coube no layout", "\($0) did not fit the layout") } ?? L("Uma janela não coube no layout", "A window did not fit the layout"), detail: L("As posições anteriores foram restauradas", "Previous positions were restored"))
             case .restorationIncomplete:
                 toast.show(L("Uma janela não voltou à posição anterior", "A window could not be restored"), detail: L("Tente Desfazer organização no menu do Plano", "Try Undo Arrangement from the Plano menu"))
             }
@@ -1361,7 +1402,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         checkingUpdates = true
         toast.show(L("Buscando atualizações…", "Checking for updates…"))
         Task {
-            defer { checkingUpdates = false }
             let alert = NSAlert()
             var links: [URL] = []
             do {
@@ -1380,16 +1420,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             } catch {
                 alert.messageText = L("Não foi possível verificar atualizações", "Couldn’t check for updates")
                 alert.informativeText = UpdateChannel.explain(error)
-                alert.addButton(withTitle: "OK")
                 alert.addButton(withTitle: L("Abrir a página de versões", "Open the Releases Page"))
-                NSApp.activate()
-                if alert.runModal() == .alertSecondButtonReturn { NSWorkspace.shared.open(UpdateChannel.changes) }
-                return
+                alert.addButton(withTitle: "OK").keyEquivalent = "\u{1b}"
+                links = [UpdateChannel.changes]
             }
-            NSApp.activate()
-            let choice = alert.runModal().rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue
-            if links.indices.contains(choice) { NSWorkspace.shared.open(links[choice]) }
+            // Outside the task: an alert waiting inside it would hold up all the window work.
+            updateAnswer = (alert, links)
+            perform(#selector(showUpdateAnswer), with: nil, afterDelay: 0, inModes: [.common])
         }
+    }
+
+    private var updateAnswer: (alert: NSAlert, links: [URL])?
+
+    @objc private func showUpdateAnswer() {
+        guard let (alert, links) = updateAnswer else { return }
+        updateAnswer = nil
+        NSApp.activate()
+        let choice = alert.runModal().rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue
+        if links.indices.contains(choice) { NSWorkspace.shared.open(links[choice]) }
+        checkingUpdates = false
     }
 
     private static var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "" }

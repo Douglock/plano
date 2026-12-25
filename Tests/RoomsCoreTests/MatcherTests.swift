@@ -63,3 +63,13 @@ private func top(_ q: String) -> String? { Matcher.rank(q, rooms: rooms).first?.
     #expect(RoomTemplate.matching("Orbit") == nil)
     #expect(RoomTemplate.all.allSatisfy { !$0.about.isEmpty })
 }
+
+@Test func windowsAreFoundByAppAndTitle() {
+    let open = [(app: "Safari", title: "Receitas de pão"), (app: "Notas", title: "Reunião de terça"), (app: "Safari", title: "Notas fiscais")]
+    #expect(Matcher.windows("reuniao", in: open) == [1])
+    #expect(Matcher.windows("not", in: open) == [1, 2])
+    #expect(Matcher.windows("safari pao", in: open) == [0])
+    // One letter or scattered letters say too little to jump somewhere.
+    #expect(Matcher.windows("r", in: open).isEmpty)
+    #expect(Matcher.windows("rcta", in: open).isEmpty)
+}

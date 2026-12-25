@@ -71,6 +71,15 @@ final class StripGestures {
 
     private func received(_ type: CGEventType, _ event: CGEvent) -> Bool {
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+            if type == .tapDisabledByTimeout { Log.file("Strip gestures: macOS paused them, Plano was slow to answer") }
+            // The end of a swipe may have gone by unseen: finish it, or the strip would wait for it.
+            var moving = touch?.moving == true
+            if case .moving = scroll { moving = true }
+            scroll = .idle
+            touch = nil
+            holdsDockSwipe = false
+            driverSwipe = false
+            if moving { onEnd(0, 0) }
             for tap in taps { CGEvent.tapEnable(tap: tap.port, enable: true) }
             return false
         }

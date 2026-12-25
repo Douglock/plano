@@ -25,7 +25,10 @@ enum Log {
             let fm = FileManager.default
             try? fm.createDirectory(at: fileURL.deletingLastPathComponent(), withIntermediateDirectories: true)
             if let size = (try? fm.attributesOfItem(atPath: fileURL.path))?[.size] as? Int, size > 2_000_000 {
-                try? fm.removeItem(at: fileURL) // keep it small
+                // Keep it small, and the one before it.
+                let older = fileURL.appendingPathExtension("1")
+                try? fm.removeItem(at: older)
+                try? fm.moveItem(at: fileURL, to: older)
             }
             if let handle = try? FileHandle(forWritingTo: fileURL) {
                 handle.seekToEndOfFile()

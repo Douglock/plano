@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.9.2 (2026-12-25)
+
+### Added
+- **Go to a window by name.** Type part of its title or its app in the palette and press Return, even if it's minimized, hidden or out of view on the strip.
+- The strip remembers each app's width display by display. On a display where you never sized it, a window keeps the width it has on the other one. Widths from 0.9.1 are learned again.
+
+### Fixed
+- Closing or minimizing the window in use no longer sends the strip back to its start: the window beside it takes over, and one that opens in its place stays there.
+- A window that refuses a size for a moment (leaving full screen, for example) no longer leaves its column stuck wide.
+- Plugging in a display no longer rearranges the windows of a workspace you opened days ago or have since left.
+- Quick layouts try again around an app that won't get smaller, and name it when it doesn't fit.
+- When a workspace's layout doesn't fit, Plano says that Automatic was used.
+- Turning automatic tiling on keeps each window near where it was.
+- The first guide says why Plano needs access and moves on by itself once you allow it.
+- <kbd>⌘</kbd><kbd>⌫</kbd> in the palette deletes a workspace only when the field is empty. With text, it clears the text.
+- An open update notice no longer pauses Plano, and an app that hangs holds it up for less time.
+- Fixed the error that kept 0.9.1 from building with Swift 6.0 and 6.1.
+
 ## 0.9.1 (2026-12-25)
 
 ### Added

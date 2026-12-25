@@ -13,6 +13,12 @@ final class Welcome: NSObject {
     private var onStart: () -> Void = {}
     private var onArrange: () -> Void = {}
     private var allowed = false
+    /// Looks for the access while System Settings is in front, so nobody has to come back
+    /// and ask.
+    private var watch: Timer?
+
+    /// The guide was closed with the access already given: it has done its job.
+    var onClose: (_ allowed: Bool) -> Void = { _ in }
 
     func show(shortcut: String, needsAccess: Bool, onAllow: @escaping () -> Void,
               onCheck: @escaping () -> Bool, onArrange: @escaping () -> Void, onStart: @escaping () -> Void) {
@@ -33,6 +39,29 @@ final class Welcome: NSObject {
         panel.center()
         NSApp.activate()
         panel.makeKeyAndOrderFront(nil)
+        panel.onClose = { [weak self] in
+            guard let self else { return }
+            stopWatching()
+            onClose(allowed)
+        }
+        stopWatching()
+        guard needsAccess else { return }
+        watch = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.look() }
+        }
+    }
+
+    private func stopWatching() {
+        watch?.invalidate()
+        watch = nil
+    }
+
+    private func look() {
+        guard panel.isVisible, !allowed else { stopWatching(); return }
+        guard onCheck() else { return }
+        updateAccess(true)
+        NSApp.activate()
+        panel.makeKeyAndOrderFront(nil)
     }
 
     private func render() {
@@ -50,7 +79,7 @@ final class Welcome: NSObject {
             title.stringValue = allowed ? L("Boas-vindas ao Plano", "Welcome to Plano") : L("Permitir acesso às janelas", "Allow window access")
             intro.stringValue = allowed
                 ? L("O Plano já tem acesso para mover e redimensionar suas janelas.", "Plano already has access to move and resize your windows.")
-                : L("Nos Ajustes do Sistema, abra \(AX.permissionLocation). Ative o Plano. Se ele não aparecer, clique em + e escolha Plano em Aplicativos. Depois volte aqui e verifique o acesso.", "In System Settings, open \(AX.permissionLocation). Enable Plano. If it’s missing, click + and select Plano from Applications. Then return here and check access.")
+                : L("O Plano arruma as janelas dos outros apps, e o macOS só deixa com a sua permissão. Nada sai do seu Mac.\n\nNos Ajustes do Sistema, abra \(AX.permissionLocation). Ative o Plano. Se ele não aparecer, clique em + e escolha Plano em Aplicativos. Este guia percebe sozinho quando você liberar.", "Plano arranges the windows of your other apps, and macOS only allows that with your permission. Nothing leaves your Mac.\n\nIn System Settings, open \(AX.permissionLocation). Enable Plano. If it’s missing, click + and select Plano from Applications. This guide notices by itself when you allow it.")
             if allowed {
                 actions.addArrangedSubview(button(L("Continuar", "Continue"), #selector(windowsStep)))
             } else {
@@ -90,6 +119,7 @@ final class Welcome: NSObject {
     func updateAccess(_ allowed: Bool) {
         guard self.allowed != allowed else { return }
         self.allowed = allowed
+        if allowed { stopWatching() }
         if step == .permission { render() }
     }
 
@@ -120,5 +150,10 @@ final class Welcome: NSObject {
 
 private final class WelcomePanel: NSPanel {
     override var canBecomeKey: Bool { true }
-    override func cancelOperation(_ sender: Any?) { orderOut(nil) }
+    var onClose: () -> Void = {}
+    override func cancelOperation(_ sender: Any?) { close() }
+    override func close() {
+        super.close()
+        onClose()
+    }
 }

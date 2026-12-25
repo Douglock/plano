@@ -48,6 +48,21 @@ public enum LayoutKind: String, Codable, CaseIterable, Sendable {
 /// Computes tidy window frames with even gaps. Pure geometry in AX space (y down).
 public enum Tiler {
     /// Space between windows and around the edge of the screen (8-pt grid).
+    /// Which window goes to which slot so that each stays near where it stands: the
+    /// closest pair first.
+    public static func seating(_ windows: [CGRect], in slots: [CGRect]) -> [Int] {
+        guard windows.count == slots.count else { return Array(windows.indices) }
+        let pairs = slots.indices.flatMap { s in windows.indices.map { w in
+            (s, w, hypot(slots[s].midX - windows[w].midX, slots[s].midY - windows[w].midY))
+        } }.sorted { ($0.2, $0.0, $0.1) < ($1.2, $1.0, $1.1) }
+        var seated = [Int?](repeating: nil, count: slots.count), taken = Set<Int>()
+        for (slot, window, _) in pairs where seated[slot] == nil && !taken.contains(window) {
+            seated[slot] = window
+            taken.insert(window)
+        }
+        return seated.compactMap { $0 }
+    }
+
     public static let gap: CGFloat = 12
 
     /// `mins`: each window's smallest allowed size (apps like Figma refuse to go

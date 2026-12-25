@@ -28,7 +28,7 @@ The interface is in English and Brazilian Portuguese.
 | Keys | Action |
 | --- | --- |
 | <kbd>⌃</kbd><kbd>⌥</kbd><kbd>O</kbd> | Arrange the visible windows |
-| <kbd>⌃</kbd><kbd>⌥</kbd><kbd>P</kbd> | Open the palette |
+| <kbd>⌃</kbd><kbd>⌥</kbd><kbd>P</kbd> | Open the palette. Type a window’s name to go to it |
 | <kbd>⌃</kbd><kbd>⌥</kbd><kbd>1</kbd>–<kbd>9</kbd> | Open a saved workspace |
 | <kbd>Tab</kbd> in the palette | Try the next layout that fits |
 | <kbd>⌘</kbd><kbd>S</kbd> in the palette | Save the workspace's current layout |

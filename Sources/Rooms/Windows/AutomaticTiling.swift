@@ -361,7 +361,13 @@ final class AutomaticTiling {
             let fresh = available.compactMap(\.windowID)
             let old = members[screen.uuid] ?? []
             let freshSet = Set(fresh), oldSet = Set(old)
-            let ids = old.filter(freshSet.contains) + fresh.filter { !oldSet.contains($0) }
+            var ids = old.filter(freshSet.contains) + fresh.filter { !oldSet.contains($0) }
+            if old.isEmpty {
+                // The first time, every window goes to the tile nearest to where it stands.
+                let tiles = Tiler.frames(count: ids.count, kind: ids.count == 3 ? .auto : .grid, in: screen.visible,
+                                         mins: ids.map { _ in .zero })
+                ids = Tiler.seating(ids.map { live[$0]?.frame ?? .zero }, in: tiles).map { ids[$0] }
+            }
             let group = ids.compactMap { live[$0] }
             guard members[screen.uuid] != ids || areas[screen.uuid] != screen.visible else { continue }
             let manual = manualLayouts.last { $0.screen == screen.uuid && $0.area == screen.visible && Set($0.frames.keys) == freshSet }

@@ -306,3 +306,52 @@ private func strip(_ ids: [UInt32], share: Double = 0.5) -> ScrollStrip {
     #expect(stack.shown.map(\.windows) == [[1, 2]])
     #expect(stack.shown.map(\.share) == [0.5])
 }
+
+@Test func closingTheWindowInUseKeepsYourPlace() {
+    // As the app reports it: the window is gone from the desk and from the system.
+    var s = strip([1, 2, 3, 4])
+    s.setFocus(3)
+    s.sync(present: [1, 2, 4], existing: [1, 2, 4])
+    #expect(s.focus == 4)
+    s.sync(present: [1, 2], existing: [1, 2])
+    #expect(s.focus == 2)
+    // Minimized: still open, no longer on the desk.
+    s = strip([1, 2, 3, 4])
+    s.setFocus(2)
+    s.sync(present: [1, 3, 4])
+    #expect(s.focus == 3)
+    s.sync(present: [], existing: [])
+    #expect(s.focus == nil && s.isEmpty)
+}
+
+@Test func aWindowThatReplacesTheOneInUseTakesItsPlace() {
+    var s = strip([1, 2, 3])
+    s.setFocus(2)
+    s.sync(present: [1, 3, 9], existing: [1, 3, 9])
+    #expect(s.windows == [1, 9, 3])
+    s.setFocus(3)
+    s.sync(present: [1, 9, 10], existing: [1, 9, 10])
+    #expect(s.windows == [1, 9, 10])
+    // Closing one of a stack leaves the column, so a new window opens beside it.
+    s = strip([1, 2, 3])
+    s.setFocus(2)
+    _ = s.stack()
+    s.sync(present: [1, 3, 9], existing: [1, 3, 9])
+    #expect(s.shown.map(\.windows) == [[1], [9], [3]])
+}
+
+@Test func widthsAreRememberedDisplayByDisplay() {
+    var widths = ColumnWidths()
+    #expect(widths.share(of: "notes", on: "laptop", full: 1668) == nil)
+    widths.note(0.93, of: "notes", on: "laptop", full: 1668)
+    #expect(widths.share(of: "notes", on: "laptop", full: 1668) == 0.93)
+    // The same window on an ultrawide keeps its points, not its share of the display.
+    let wide = widths.share(of: "notes", on: "ultrawide", full: 3428)!
+    #expect(abs(wide * 3428 - 0.93 * 1668) < 0.03 * 3428)
+    widths.note(0.75, of: "notes", on: "ultrawide", full: 3428)
+    #expect(widths.share(of: "notes", on: "laptop", full: 1668) == 0.93)
+    // Wider than the display there is: it fills it.
+    #expect(widths.share(of: "notes", on: "small", full: 1200) == 1)
+    widths.note(.nan, of: "mail", on: "laptop", full: 1668)
+    #expect(widths.share(of: "mail", on: "laptop", full: 1668) == nil)
+}

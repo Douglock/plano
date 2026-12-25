@@ -112,15 +112,22 @@ public struct ScrollStrip: Equatable, Codable, Sendable {
 
     /// Sets which windows are on the display now. New ones open beside the focused
     /// column, in the order given, at the width in `shares` or else `newShare`; the rest
-    /// keep their columns and widths.
+    /// keep their columns and widths. When the window in use is gone, its neighbour takes
+    /// over, and what opens in the same moment takes its place.
     public mutating func sync(present: [ID], existing: Set<ID>? = nil, newShare: Double = 0.5, shares: [ID: Double] = [:]) {
+        let before = focusedColumn, used = before.map { shown[$0].windows } ?? []
         if let existing { forget { !existing.contains($0) } }
         let here = Set(present)
         hidden = Set(columns.flatMap(\.windows)).subtracting(here)
-        var anchor = focus
+        repairFocus(near: before)
+        var at = columns.count
+        if let focus, let column = columns.firstIndex(where: { $0.windows.contains(focus) }) {
+            let closed = !used.isEmpty && Set(used).isDisjoint(with: windows)
+            at = closed && (before ?? 0) < shown.count ? column : column + 1
+        }
         for id in present where !contains(id) {
-            insert(Column([id], share: shares[id] ?? newShare), after: anchor)
-            anchor = id
+            columns.insert(Column([id], share: shares[id] ?? newShare), at: at)
+            at += 1
         }
         repairFocus()
     }
@@ -182,9 +189,10 @@ public struct ScrollStrip: Equatable, Codable, Sendable {
         if let id = focus, gone(id) { focus = nil }
     }
 
-    private mutating func repairFocus() {
+    private mutating func repairFocus(near index: Int? = nil) {
         if let focus, contains(focus), !hidden.contains(focus) { return }
-        focus = shown.first.map { column in column.active.flatMap { column.windows.contains($0) ? $0 : nil } ?? column.windows[0] }
+        focus = nil
+        focusShown(min(index ?? 0, shown.count - 1))
     }
 
     // MARK: Focus
