@@ -98,7 +98,8 @@ final class StripTabs {
 
 /// Where you are on the strip: one mark per column, the ones in view brighter, the
 /// focused one ringed. Appears while moving and fades by itself; click a mark to go
-/// to that window. It stays as long as the pointer is on it.
+/// to that window. It stays as long as the pointer is on it, and names the window
+/// under the pointer: two windows of one app share an icon.
 @MainActor
 final class StripPill {
     struct Item {
@@ -112,12 +113,20 @@ final class StripPill {
     private var fade: DispatchWorkItem?
     private var showing = 0
 
-    func show(_ items: [Item], on area: CGRect, onChoose: @escaping (CGWindowID) -> Void) {
+    private let label = StripLabel()
+
+    func show(_ items: [Item], on area: CGRect, titleOf: @escaping (CGWindowID) -> String, onChoose: @escaping (CGWindowID) -> Void) {
         let panel = panel ?? makePanel()
         self.panel = panel
         guard let view = panel.contentView as? PillView else { return }
         view.items = items
+        // The marks may have moved under a pointer that didn't.
+        label.hide()
         view.onChoose = onChoose
+        view.onPoint = { [weak self, weak view] window, mark in
+            guard let self, let window, let view, let home = view.window else { self?.label.hide(); return }
+            label.show(titleOf(window), above: home.convertToScreen(view.convert(mark, to: nil)))
+        }
         view.onHover = { [weak self] inside in if inside { self?.stay() } else { self?.fadeOut(after: 0.7) } }
         let size = view.fittingSize
         let height = NSScreen.screens.first?.frame.height ?? 0
@@ -145,7 +154,7 @@ final class StripPill {
             guard let self, let panel, showing == now else { return }
             NSAnimationContext.runAnimationGroup({ $0.duration = 0.25; panel.animator().alphaValue = 0 },
                                                  completionHandler: { MainActor.assumeIsolated {
-                                                     if self.showing == now { panel.orderOut(nil) }
+                                                     if self.showing == now { panel.orderOut(nil); self.label.hide() }
                                                  } })
         }
         fade = work
@@ -155,6 +164,7 @@ final class StripPill {
     func hide() {
         showing += 1
         fade?.cancel()
+        label.hide()
         panel?.orderOut(nil)
     }
 
@@ -172,7 +182,10 @@ final class StripPill {
     }
 
     private final class PillView: NSView {
-        var items: [Item] = [] { didSet { needsDisplay = true } }
+        var items: [Item] = [] { didSet { needsDisplay = true; pointed = nil } }
+        /// The window under the pointer and its mark, in the view's coordinates.
+        var onPoint: (CGWindowID?, NSRect) -> Void = { _, _ in }
+        private var pointed: CGWindowID?
         var onChoose: (CGWindowID) -> Void = { _ in }
         var onHover: (Bool) -> Void = { _ in }
         private var hovered: Int? { didSet { if hovered != oldValue { needsDisplay = true } } }
@@ -193,8 +206,21 @@ final class StripPill {
         }
 
         override func mouseEntered(with event: NSEvent) { onHover(true); mouseMoved(with: event) }
-        override func mouseExited(with event: NSEvent) { hovered = nil; onHover(false) }
-        override func mouseMoved(with event: NSEvent) { hovered = hit(event)?.item }
+        override func mouseExited(with event: NSEvent) { hovered = nil; pointed = nil; onPoint(nil, .zero); onHover(false) }
+
+        override func mouseMoved(with event: NSEvent) {
+            let hit = hit(event)
+            hovered = hit?.item
+            guard hit?.window != pointed else { return }
+            pointed = hit?.window
+            onPoint(hit?.window, hit.map { mark($0.item) } ?? .zero)
+        }
+
+        private func mark(_ index: Int) -> NSRect {
+            let before = items.prefix(index).map { width($0) + gap }.reduce(0, +)
+            return NSRect(x: 8 + before, y: 8, width: width(items[index]), height: icon + pad * 2)
+        }
+
         override func mouseDown(with event: NSEvent) { if let hit = hit(event) { onChoose(hit.window) } }
 
         /// The mark under the pointer and, in a stack, the window whose icon it is on.
@@ -215,19 +241,79 @@ final class StripPill {
         override func draw(_ dirtyRect: NSRect) {
             NSColor.windowBackgroundColor.withAlphaComponent(0.94).setFill()
             NSBezierPath(roundedRect: bounds, xRadius: 16, yRadius: 16).fill()
-            var x: CGFloat = 8
             for (index, item) in items.enumerated() {
-                let cell = NSRect(x: x, y: 8, width: width(item), height: icon + pad * 2)
+                let cell = mark(index)
                 let shape = NSBezierPath(roundedRect: cell.insetBy(dx: 1, dy: 1), xRadius: 9, yRadius: 9)
                 let lit = index == hovered
                 if item.isInView || lit { NSColor.labelColor.withAlphaComponent(lit ? 0.18 : 0.08).setFill(); shape.fill() }
                 if item.isFocused { NSColor.controlAccentColor.setStroke(); shape.lineWidth = 2; shape.stroke() }
                 for (i, image) in item.icons.enumerated() {
-                    image.draw(in: NSRect(x: x + pad + step * CGFloat(i), y: cell.midY - icon / 2, width: icon, height: icon),
+                    image.draw(in: NSRect(x: cell.minX + pad + step * CGFloat(i), y: cell.midY - icon / 2, width: icon, height: icon),
                                from: .zero, operation: .sourceOver, fraction: item.isInView || item.isFocused || lit ? 1 : 0.45)
                 }
-                x += cell.width + gap
             }
         }
+    }
+}
+
+/// The name of the window under the pointer, just above its mark.
+@MainActor
+private final class StripLabel {
+    private var panel: NSPanel?
+    private let text = NSTextField(labelWithString: "")
+
+    /// `mark` in screen coordinates.
+    func show(_ title: String, above mark: NSRect) {
+        guard !title.isEmpty else { hide(); return }
+        let panel = panel ?? makePanel()
+        self.panel = panel
+        text.stringValue = title
+        let size = NSSize(width: min(420, ceil(text.intrinsicContentSize.width) + 24), height: 28)
+        var frame = NSRect(x: mark.midX - size.width / 2, y: mark.maxY + 14, width: size.width, height: size.height)
+        if let screen = NSScreen.screens.first(where: { $0.frame.intersects(mark) })?.visibleFrame {
+            frame.origin.x = min(max(frame.minX, screen.minX + 8), screen.maxX - size.width - 8)
+        }
+        panel.setFrame(frame, display: true)
+        panel.invalidateShadow()
+        panel.orderFrontRegardless()
+    }
+
+    func hide() { panel?.orderOut(nil) }
+
+    private func makePanel() -> NSPanel {
+        let panel = NSPanel(contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: true)
+        panel.isOpaque = false
+        panel.backgroundColor = .clear
+        panel.hasShadow = true
+        panel.hidesOnDeactivate = false
+        panel.isReleasedWhenClosed = false
+        // Never between the pointer and the marks.
+        panel.ignoresMouseEvents = true
+        panel.level = .statusBar
+        panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient, .ignoresCycle, .stationary]
+        panel.animationBehavior = .none
+        let card = NSBox()
+        card.boxType = .custom
+        card.titlePosition = .noTitle
+        card.borderWidth = 0
+        card.cornerRadius = 9
+        // Asked again on every drawing, so it follows light and dark with the text.
+        card.fillColor = NSColor(name: nil) { _ in NSColor.windowBackgroundColor.withAlphaComponent(0.96) }
+        card.contentViewMargins = .zero
+        text.font = .systemFont(ofSize: 12, weight: .medium)
+        text.lineBreakMode = .byTruncatingMiddle
+        text.alignment = .center
+        text.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        text.translatesAutoresizingMaskIntoConstraints = false
+        card.contentView?.addSubview(text)
+        if let inside = card.contentView {
+            NSLayoutConstraint.activate([
+                text.leadingAnchor.constraint(equalTo: inside.leadingAnchor, constant: 12),
+                text.trailingAnchor.constraint(equalTo: inside.trailingAnchor, constant: -12),
+                text.centerYAnchor.constraint(equalTo: inside.centerYAnchor),
+            ])
+        }
+        panel.contentView = card
+        return panel
     }
 }

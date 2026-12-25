@@ -111,22 +111,24 @@ public struct ScrollStrip: Equatable, Codable, Sendable {
     // MARK: Membership
 
     /// Sets which windows are on the display now. New ones open beside the focused
-    /// column, in the order given; the rest keep their columns and widths.
-    public mutating func sync(present: [ID], existing: Set<ID>? = nil, newShare: Double = 0.5) {
+    /// column, in the order given, at the width in `shares` or else `newShare`; the rest
+    /// keep their columns and widths.
+    public mutating func sync(present: [ID], existing: Set<ID>? = nil, newShare: Double = 0.5, shares: [ID: Double] = [:]) {
         if let existing { forget { !existing.contains($0) } }
         let here = Set(present)
         hidden = Set(columns.flatMap(\.windows)).subtracting(here)
         var anchor = focus
         for id in present where !contains(id) {
-            insert(Column([id], share: newShare), after: anchor)
+            insert(Column([id], share: shares[id] ?? newShare), after: anchor)
             anchor = id
         }
         repairFocus()
     }
 
     /// Takes over windows as they stand: ones already stacked in a column stay
-    /// together. `tidy` rounds each width to the nearest ready-made one.
-    public mutating func adopt(_ frames: [(ID, CGRect)], in space: Space, tidy: Bool) {
+    /// together. `tidy` rounds each width to the nearest ready-made one. A window alone in
+    /// its column gets the width it has in `shares`, if any.
+    public mutating func adopt(_ frames: [(ID, CGRect)], in space: Space, tidy: Bool, shares: [ID: Double] = [:]) {
         let new = Set(frames.map(\.0))
         forget(new.contains)
         var built: [(column: Column, frames: [CGRect])] = []
@@ -141,6 +143,9 @@ public struct ScrollStrip: Equatable, Codable, Sendable {
                 let nearest = Self.shares.min { abs($0 - raw) < abs($1 - raw) } ?? 0.5
                 built.append((Column([id], share: tidy || abs(nearest - raw) < 0.02 ? nearest : min(1, max(0.15, raw))), [frame]))
             }
+        }
+        for i in built.indices where built[i].column.windows.count == 1 {
+            if let share = shares[built[i].column.windows[0]] { built[i].column.share = share }
         }
         let at = focus.flatMap { id in columns.firstIndex { $0.windows.contains(id) } }.map { $0 + 1 } ?? columns.count
         columns.insert(contentsOf: built.map(\.column), at: at)

@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.9.1 (2026-12-25)
+
+### Added
+- Point at an icon in the strip's row to see the window's name. Two windows of the same app no longer look alike.
+- On the strip, each app opens at the width you last gave it. You can turn this off in Settings.
+
+### Fixed
+- **Check for Updates** works in the downloaded app: it asks GitHub for the latest version when you choose it.
+- With the strip or automatic tiling on, Plano does less work each time it looks for new windows.
+- A window that was almost entirely off the screen, or whose title bar was on a display that is gone, comes back into view when the strip or a saved workspace lets go of it.
+- **Undo** on the strip leaves windows opened since then at the width they had.
+
+### Changed
+- Moving along the strip is no longer written to the log.
+
 ## 0.9.0 (2026-12-23)
 
 ### Added

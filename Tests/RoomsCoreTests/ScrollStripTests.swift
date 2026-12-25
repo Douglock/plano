@@ -284,3 +284,25 @@ private func strip(_ ids: [UInt32], share: Double = 0.5) -> ScrollStrip {
     #expect(s.columnsInView(in: space) == [1, 2])
     #expect(s.withinReach(-90_000, in: space) == -space.view.width * 0.3)
 }
+
+@Test func windowsOpenAtTheWidthTheirAppHad() {
+    let space = ScrollStrip.Space(area: CGRect(x: 0, y: 0, width: 1600, height: 1000))
+    var strip = ScrollStrip()
+    strip.sync(present: [1, 2], newShare: 0.5, shares: [2: 0.4])
+    #expect(strip.shown.map(\.share) == [0.5, 0.4])
+    // Once on the strip, its own width wins.
+    strip.sync(present: [1, 2], newShare: 0.5, shares: [1: 0.9])
+    #expect(strip.shown.map(\.share) == [0.5, 0.4])
+
+    var fresh = ScrollStrip()
+    fresh.adopt([(1, CGRect(x: 0, y: 0, width: 800, height: 900)), (2, CGRect(x: 820, y: 0, width: 780, height: 900))],
+                in: space, tidy: true, shares: [2: 0.42])
+    #expect(fresh.shown.map(\.share) == [0.5, 0.42])
+
+    // A stack's width belongs to all of it.
+    var stack = ScrollStrip()
+    stack.adopt([(1, CGRect(x: 0, y: 0, width: 800, height: 490)), (2, CGRect(x: 0, y: 500, width: 800, height: 490))],
+                in: space, tidy: true, shares: [1: 0.67])
+    #expect(stack.shown.map(\.windows) == [[1, 2]])
+    #expect(stack.shown.map(\.share) == [0.5])
+}

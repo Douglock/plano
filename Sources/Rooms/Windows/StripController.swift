@@ -25,6 +25,9 @@ final class StripController: NSObject {
     var isPaused: () -> Bool = { false }
     /// Width for windows that open while the strip is on.
     var newShare: () -> Double = { 0.5 }
+    /// The width an app's windows last had on the strip, and where a new one is noted.
+    var knownShare: (_ bundleID: String) -> Double? = { _ in nil }
+    var noteShare: (_ bundleID: String, _ share: Double) -> Void = { _, _ in }
     #if DEBUG
     /// Development builds can keep the strip to one app: `--args -stripOnly <bundle id>`.
     var onlyBundle = UserDefaults.standard.string(forKey: "stripOnly")
@@ -124,7 +127,7 @@ final class StripController: NSObject {
     }
 
     private func restoreHomes(windows: [LiveWindow]) {
-        let displays = ScreenInfo.all().map(\.frame)
+        let displays = ScreenInfo.all().map(\.visible)
         // Windows of other stages or desktops aren't in `live`; look for them too.
         let missing = Set(homes.entries.keys).subtracting(windows.compactMap(\.windowID))
         let all = missing.isEmpty ? windows : windows + engine.inventory().filter { missing.contains($0.windowID ?? 0) }
@@ -218,9 +221,7 @@ final class StripController: NSObject {
         let displays = ScreenInfo.all()
         guard !displays.isEmpty,
               let rows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else { return false }
-        let apps = NSWorkspace.shared.runningApplications.filter {
-            $0.activationPolicy == .regular && $0 != .current && !$0.isHidden && (onlyBundle == nil || $0.bundleIdentifier == onlyBundle)
-        }
+        let apps = RegularApps.all().filter { !$0.isHidden && (onlyBundle == nil || $0.bundleIdentifier == onlyBundle) }
         let eligible = Set(apps.map(\.processIdentifier))
         let parked = StageManager.parkedWindows(in: rows)
         var seen = Desk(displays: displays.map(\.visible), windows: [])
@@ -273,8 +274,12 @@ final class StripController: NSObject {
         // The way back goes to disk before anything moves.
         let existing = Self.existingWindows()
         homes.entries = homes.entries.filter { existing.contains($0.key) }
+        let areas = displays.map(\.visible)
         for (id, window) in live where homes.entries[id]?.bundleID != window.bundleID {
-            homes.entries[id] = RestEntry(windowID: id, bundleID: window.bundleID, title: "", savedFrame: window.frame)
+            // An app opens where its last window was. With the strip already on, that can
+            // be a column hanging past the edge, which is no place to go back to.
+            let frame = previous.isEmpty ? window.frame : Geometry.keptOnScreen(window.frame, screens: areas, minimum: .infinity)
+            homes.entries[id] = RestEntry(windowID: id, bundleID: window.bundleID, title: "", savedFrame: frame)
         }
 
         let focused = engine.focusedWindow()?.windowID
@@ -290,9 +295,9 @@ final class StripController: NSObject {
             strip.sync(present: strip.windows.filter { mine[$0] != nil } + strip.hidden.filter { mine[$0] != nil }, existing: existing)
             if wasEmpty, !new.isEmpty {
                 // The first windows keep the order they stand in, at the nearest width.
-                strip.adopt(new.map { ($0.key, $0.value.frame) }, in: space, tidy: true)
+                strip.adopt(new.map { ($0.key, $0.value.frame) }, in: space, tidy: true, shares: shares(of: new))
             } else {
-                strip.sync(present: strip.windows + new.keys.sorted(), newShare: newShare())
+                strip.sync(present: strip.windows + new.keys.sorted(), newShare: newShare(), shares: shares(of: new))
             }
             if let focused, strip.windows.contains(focused) { strip.setFocus(focused) }
             strip.reveal(in: space)
@@ -300,6 +305,18 @@ final class StripController: NSObject {
         }
         guard save() else { return }
         present(animated: true)
+    }
+
+    private func share(for window: LiveWindow?) -> Double { window.flatMap { knownShare($0.bundleID) } ?? newShare() }
+
+    private func shares(of windows: [ID: LiveWindow]) -> [ID: Double] { windows.compactMapValues { knownShare($0.bundleID) } }
+
+    /// The focused window was given a width by hand: its app opens at it from now on.
+    /// A stack's width belongs to all of it, not to one app.
+    private func rememberShare(in strip: ScrollStrip) {
+        guard let id = strip.focus, let window = live[id], let c = strip.focusedColumn, strip.shown[c].windows == [id],
+              strip.columns.contains(where: { $0.windows == [id] }) else { return }
+        noteShare(window.bundleID, strip.shown[c].share)
     }
 
     private func owner(of id: ID) -> String? {
@@ -417,6 +434,10 @@ final class StripController: NSObject {
             if history.count > 20 { history.removeFirst() }
         }
         strips[uuid] = strip
+        switch command {
+        case .cycleWidth, .cycleWidthBack, .share: rememberShare(in: strip)
+        default: break
+        }
         if let id = strip.focus, id != old.focus || engine.focusedWindow()?.windowID != id { focus(id) }
         present(animated: true)
         showPill(on: display)
@@ -430,7 +451,15 @@ final class StripController: NSObject {
               let now = strips[last.display] else { return }
         var strip = last.strip
         let open = now.windows
-        strip.sync(present: open, existing: Set(now.columns.flatMap(\.windows)))
+        // Windows that came later aren't in that picture: they keep the width they have.
+        let widths = Dictionary(now.columns.flatMap { column in column.windows.map { ($0, column.share) } }, uniquingKeysWith: { a, _ in a })
+        strip.sync(present: open, existing: Set(now.columns.flatMap(\.windows)), shares: widths)
+        // The width being undone is no longer the one its app opens at.
+        for column in strip.columns where column.windows.count == 1 {
+            guard let window = live[column.windows[0]], let undone = widths[column.windows[0]], abs(undone - column.share) > 0.001,
+                  let known = knownShare(window.bundleID), abs(known - undone) < 0.001 else { continue }
+            noteShare(window.bundleID, column.share)
+        }
         strip.reveal(in: space(display))
         strips[last.display] = strip
         present(animated: true)
@@ -456,7 +485,7 @@ final class StripController: NSObject {
             guard let display = here else { return false }
             homes.entries[id] = RestEntry(windowID: id, bundleID: window.bundleID, title: "", savedFrame: window.frame)
             live[id] = window
-            strips[display.uuid, default: ScrollStrip()].add(id, share: newShare())
+            strips[display.uuid, default: ScrollStrip()].add(id, share: share(for: window))
             change(display) { $0.reveal(in: $1) }
             guard save() else { return false }
             present(animated: true)
@@ -803,7 +832,10 @@ final class StripController: NSObject {
         let space = space(display)
         var strip = strips[display.uuid] ?? ScrollStrip()
         if uuid == display.uuid { let place = strip.drop(drag.id, at: point.x, in: space); strip.perform(place, with: drag.id) }
-        else { strip.add(drag.id, share: newShare()); strip.reveal(in: space) }
+        else {
+            strip.add(drag.id, share: strips[uuid]?.columns.first { $0.windows.contains(drag.id) }?.share ?? newShare())
+            strip.reveal(in: space)
+        }
         guard let target = strip.frames(in: space)[drag.id]?.intersection(display.visible), !target.isNull, target.width > 40 else { dragPreview.hide(); return }
         dragPreview.show([TilingDragPreview.Tile(id: drag.id, frame: target, appName: live[drag.id]?.app.localizedName ?? "", dragged: true)])
     }
@@ -830,7 +862,9 @@ final class StripController: NSObject {
 
     private func drop(_ id: ID, from start: CGRect, at point: CGPoint) {
         guard let window = live[id], let now = AX.frame(window.element), let uuid = owner(of: id),
-              let home = screens.first(where: { $0.uuid == uuid }), var strip = strips[uuid] else { return }
+              let home = screens.first(where: { $0.uuid == uuid }), var strip = strips[uuid],
+              // Going full screen isn't a width.
+              (AX.attribute(window.element, "AXFullScreen") as Bool?) != true else { return }
         let old = strip
         let space = space(home)
         if hasResized(now, from: start) {
@@ -838,6 +872,7 @@ final class StripController: NSObject {
             if abs(now.width - start.width) > 3 {
                 learned[id] = nil
                 strip.setShare(Double((now.width + space.gap) / (space.view.width + space.gap)))
+                rememberShare(in: strip)
             }
         } else if hasMoved(now, from: start) {
             if let target = display(at: point), target.uuid != uuid {
@@ -906,7 +941,16 @@ final class StripController: NSObject {
             let shown = column.windows.prefix(3).filter { live[$0] != nil }
             return StripPill.Item(windows: shown, icons: shown.compactMap { live[$0].flatMap(icon) },
                            isFocused: index == strip.focusedColumn, isInView: inView.contains(index))
-        }, on: display.visible) { [weak self] in self?.go(to: $0) }
+        }, on: display.visible, titleOf: { [weak self] in self?.title(of: $0) ?? "" }) { [weak self] in self?.go(to: $0) }
+    }
+
+    private func title(of id: ID) -> String {
+        guard let window = live[id] else { return "" }
+        // The pointer is waiting: an app that doesn't answer gets its name instead.
+        AXUIElementSetMessagingTimeout(window.element, 0.25)
+        defer { AXUIElementSetMessagingTimeout(window.element, 0) }
+        let title: String = AX.attribute(window.element, kAXTitleAttribute) ?? ""
+        return title.isEmpty ? window.app.localizedName ?? "" : title
     }
 
     /// A click on the pill: scroll until that window is in view, and use it.
@@ -918,7 +962,6 @@ final class StripController: NSObject {
         focus(id)
         present(animated: true)
         showPill(on: display)
-        Log.file("Strip moved from the pill")
     }
 
     /// One line per window for the log, to check a build against.

@@ -17,7 +17,7 @@ Plano is a window manager that lives in the Mac menu bar. It arranges the window
 - **Save workspaces.** Pick the windows for a project, give it a name, and open it later with <kbd>⌃</kbd><kbd>⌥</kbd><kbd>1</kbd> to <kbd>9</kbd>.
 - **Work with Stage Manager.** Layouts stop before the strip of recent apps, and a workspace brings its windows together on one stage.
 - **Tile automatically.** Turn it on and the grid adapts as windows open and close. Drag a window to swap places, or drag an inner edge to resize its neighbors.
-- **Scroll a strip of windows.** Press <kbd>⌃</kbd><kbd>⌥</kbd><kbd>0</kbd> and windows stand side by side on a strip that can be wider than your display. A new one opens beside the one you're using, and nothing else changes size. Turn it off and every window goes back to where it was.
+- **Scroll a strip of windows.** Press <kbd>⌃</kbd><kbd>⌥</kbd><kbd>0</kbd> and windows stand side by side on a strip that can be wider than your display. A new one opens beside the one you're using, and nothing else changes size. Each app comes back at the width you last gave it. Turn it off and every window goes back to where it was.
 - **Respect minimum sizes.** Plano learns how small each app allows its window to get and fits the layout around it, so windows don't overlap by surprise.
 - **Undo.** Every quick layout can be undone, and "Show All Windows" brings back whatever Plano moved or hid.
 
@@ -46,7 +46,8 @@ These work while the strip is on, and each one can be changed or cleared in Sett
 | <kbd>⌃</kbd><kbd>⌥</kbd><kbd>←</kbd> <kbd>→</kbd> | Go to the column beside |
 | Three fingers sideways, or the mouse's side wheel | Move along the strip |
 | <kbd>⌥</kbd> and two fingers, or the main mouse wheel | The same, holding a key |
-| Click an icon in the row at the bottom | Go to that window |
+| Point at an icon in the row at the bottom | See that window's name |
+| Click it | Go to that window |
 | <kbd>⌃</kbd><kbd>⌥</kbd><kbd>⇧</kbd><kbd>←</kbd> <kbd>→</kbd> | Move the column |
 | <kbd>⌃</kbd><kbd>⌥</kbd><kbd>R</kbd> / <kbd>F</kbd> | Next width / full width and back |
 | <kbd>⌃</kbd><kbd>⌥</kbd><kbd>S</kbd> / <kbd>⇧</kbd><kbd>S</kbd> | Stack into the next column / take out |
@@ -91,6 +92,8 @@ Plano has no account and no analytics. Everything stays on your Mac:
 - `~/Library/Application Support/Plano/rooms.json` holds your workspaces, including window titles. You can read and edit it.
 - `~/Library/Application Support/Plano/strip.json` remembers where each window was before the strip, so it can go back even after a crash.
 - `~/Library/Logs/Plano/rooms.log` is a local log for troubleshooting. It can contain app names and window titles, so check it before sharing.
+
+Plano goes online only when you choose **Tools → Check for Updates**, to ask GitHub for the number of the latest version.
 
 ## How it's built
 

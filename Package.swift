@@ -5,7 +5,7 @@ let package = Package(
     name: "Plano",
     platforms: [.macOS(.v14)],
     dependencies: [
-        // Downloads, verifies and installs updates for buyers.
+        // Downloads, verifies and installs updates in notarized builds.
         .package(url: "https://github.com/sparkle-project/Sparkle", from: "2.10.1"),
     ],
     targets: [

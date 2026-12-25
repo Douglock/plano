@@ -14,6 +14,7 @@ final class SettingsWindow {
         let defaultLayouts: [LayoutKind]
         let opening: Opening
         let newColumnShare: Double
+        let remembersWidths: Bool
         /// Fingers of the bare swipe that moves the strip; 0 when it's off.
         let stripFingers: Int
         let stripSideWheel: Bool
@@ -35,7 +36,7 @@ final class SettingsWindow {
     }
 
     enum Change {
-        case language(InterfaceLanguage), login(Bool), dock(Bool), spaceName(Bool), shortcut(Shortcut), arrangeShortcut(Shortcut), recording(Bool), defaultLayout(Int, LayoutKind), opening(Opening), newColumnShare(Double), stripFingers(Int), stripSideWheel(Bool), stripPausesStageManager(Bool), stripShortcut(StripCommand, Shortcut?), resetStripShortcuts, snapKeys(Bool), stageManager(Bool)
+        case language(InterfaceLanguage), login(Bool), dock(Bool), spaceName(Bool), shortcut(Shortcut), arrangeShortcut(Shortcut), recording(Bool), defaultLayout(Int, LayoutKind), opening(Opening), newColumnShare(Double), remembersWidths(Bool), stripFingers(Int), stripSideWheel(Bool), stripPausesStageManager(Bool), stripShortcut(StripCommand, Shortcut?), resetStripShortcuts, snapKeys(Bool), stageManager(Bool)
     }
 
     var onChange: (Change) -> Void = { _ in }
@@ -51,6 +52,7 @@ final class SettingsWindow {
     private static let layoutChoices: [[LayoutKind]] = [[.columns, .rows], [.focus, .columns, .rows], [.grid, .focus, .columns]]
     private let opening = NSPopUpButton()
     private let newWidth = NSPopUpButton()
+    private let rememberWidths = NSButton(checkboxWithTitle: L("Abrir cada app na última largura que você deu a ele", "Open each app at the width you last gave it"), target: nil, action: nil)
     private let fingers = NSPopUpButton()
     private let sideWheel = NSButton(checkboxWithTitle: L("Rolar com a roda lateral do mouse", "Scroll with the mouse's side wheel"), target: nil, action: nil)
     private let pauseStage = NSButton(checkboxWithTitle: L("Pausar o Organizador Visual enquanto a faixa estiver ligada", "Pause Stage Manager while the strip is on"), target: nil, action: nil)
@@ -85,6 +87,7 @@ final class SettingsWindow {
         }
         opening.selectItem(at: Opening.allCases.firstIndex(of: state.opening) ?? 0)
         newWidth.selectItem(at: ScrollStrip.shares.firstIndex { abs($0 - state.newColumnShare) < 0.01 } ?? 2)
+        rememberWidths.state = state.remembersWidths ? .on : .off
         fingers.selectItem(at: max(0, state.stripFingers - 2))
         sideWheel.state = state.stripSideWheel ? .on : .off
         pauseStage.state = state.stripPausesStageManager ? .on : .off
@@ -117,7 +120,7 @@ final class SettingsWindow {
             recorder.onRecordingChange = { [weak self] in self?.onChange(.recording($0)) }
             return (command, recorder)
         }
-        for control in [language, placement, menuName, login, opening, newWidth, fingers, sideWheel, pauseStage, resetKeys, snap, stage] + layoutPickers {
+        for control in [language, placement, menuName, login, opening, newWidth, rememberWidths, fingers, sideWheel, pauseStage, resetKeys, snap, stage] + layoutPickers {
             control.target = self
             control.action = #selector(change(_:))
         }
@@ -162,6 +165,7 @@ final class SettingsWindow {
         ])
         let strip = group(L("Faixa de janelas", "Window strip"), [
             row(L("Largura de uma janela nova", "Width of a new window"), control: newWidth),
+            rememberWidths,
             row(L("Mover com os dedos, sem tecla", "Swipe with bare fingers"), control: fingers),
             sideWheel,
             note(L("Segure ⇧ para a roda lateral rolar o conteúdo do app. Sobre a faixa, os dedos escolhidos deixam de trocar de tela cheia.", "Hold ⇧ to have the side wheel scroll the app's content. Over the strip, the chosen fingers no longer switch full-screen apps.")),
@@ -292,6 +296,7 @@ final class SettingsWindow {
         case newWidth:
             let i = newWidth.indexOfSelectedItem
             if ScrollStrip.shares.indices.contains(i) { onChange(.newColumnShare(ScrollStrip.shares[i])) }
+        case rememberWidths: onChange(.remembersWidths(rememberWidths.state == .on))
         case fingers:
             let i = fingers.indexOfSelectedItem
             onChange(.stripFingers(i == 0 ? 0 : i + 2))

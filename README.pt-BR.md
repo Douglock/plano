@@ -13,7 +13,7 @@ O Plano é um organizador de janelas que fica na barra de menus do Mac. Ele arru
 3. Abra **Ajustes do Sistema → Privacidade e Segurança**, role até o fim e clique em **Abrir Mesmo Assim**. Isso só acontece uma vez por versão.
 4. Permita que o Plano controle as janelas quando ele pedir.
 
-O aviso aparece porque o Plano não é autenticado pela Apple, o que exige uma conta paga de desenvolvedor. O código está todo aqui, se você preferir conferir ou compilar. Depois de instalar uma versão nova, o macOS pode pedir de novo a permissão do passo 4.
+O aviso aparece porque o Plano não é autenticado pela Apple, o que exige uma conta paga de desenvolvedor. O código está todo aqui, se você preferir conferir ou compilar. Depois de instalar uma versão nova, o macOS pode pedir de novo a permissão do passo 4. Para saber se há versão nova, use **Ferramentas → Buscar atualizações** no menu do Plano (a partir da 0.9.1): é a única hora em que ele usa a internet. Na hora de trocar o app, encerre o Plano antes.
 
 ### Compilar você mesmo
 
@@ -42,7 +42,7 @@ Ative **Mosaico automático** no menu para distribuir as janelas visíveis em ca
 
 Com o mosaico automático ligado, foque uma janela e use **Layouts rápidos → Deixar esta janela fora do mosaico**. Para voltar, use **Incluir esta janela no mosaico**. A escolha vale durante a sessão do Plano.
 
-Pressione **Control + Option + 0** para ligar a **Faixa de janelas**. As janelas ficam lado a lado numa faixa que pode ser mais larga que o monitor: a nova abre ao lado da atual e nenhuma outra muda de tamanho. Ande por ela com **Control + Option + ← e →**, com três dedos para o lado no trackpad ou com a roda lateral do mouse. Com **Option**, dois dedos ou a roda comum também servem. Enquanto a faixa anda, uma fileira de ícones aparece embaixo: clique num deles para ir até a janela. **Control + Option + R** troca a largura, **S** empilha, **T** mostra a pilha em abas e **L** solta a janela da faixa. Os desenhos do menu montam a faixa de uma vez. Arraste uma janela pelo título para mudá-la de lugar, ou solte sobre o meio de outra para empilhar. Todos os atalhos mudam em **Configurações → Atalhos**. Ao desligar, cada janela volta para onde estava. O Organizador Visual do macOS põe cada janela nova num palco separado, então o Plano pergunta se pode pausá-lo enquanto a faixa estiver ligada.
+Pressione **Control + Option + 0** para ligar a **Faixa de janelas**. As janelas ficam lado a lado numa faixa que pode ser mais larga que o monitor: a nova abre ao lado da atual e nenhuma outra muda de tamanho. Ande por ela com **Control + Option + ← e →**, com três dedos para o lado no trackpad ou com a roda lateral do mouse. Com **Option**, dois dedos ou a roda comum também servem. Enquanto a faixa anda, uma fileira de ícones aparece embaixo: passe o mouse para ver o nome da janela e clique para ir até ela. Cada app abre na última largura que você deu a ele. **Control + Option + R** troca a largura, **S** empilha, **T** mostra a pilha em abas e **L** solta a janela da faixa. Os desenhos do menu montam a faixa de uma vez. Arraste uma janela pelo título para mudá-la de lugar, ou solte sobre o meio de outra para empilhar. Todos os atalhos mudam em **Configurações → Atalhos**. Ao desligar, cada janela volta para onde estava. O Organizador Visual do macOS põe cada janela nova num palco separado, então o Plano pergunta se pode pausá-lo enquanto a faixa estiver ligada.
 
 Pressione **Control + Option + O** (ou **Organizar mesa** no menu) para organizar as janelas visíveis com o layout padrão. Em **Configurações**, escolha o padrão para 2 janelas, 3 janelas e 4 ou mais. Se o padrão não couber no monitor, o Plano usa o primeiro layout que cabe.
 
@@ -73,6 +73,6 @@ Também dá para ajudar de graça: deixe uma estrela, conte para alguém ou [rel
 
 ## Créditos
 
-O Plano nasceu do [Rooms](https://github.com/saragordic/rooms), de Sara Gordić, e usa o [Sparkle](https://sparkle-project.org) para as atualizações. Os avisos completos estão em [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+O Plano nasceu do [Rooms](https://github.com/saragordic/rooms), de Sara Gordić, e inclui o [Sparkle](https://sparkle-project.org). Os avisos completos estão em [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 Feito no Brasil por [Doug San](https://github.com/Douglock), que também é o criador da [THEDS](https://theds.com.br/). Distribuído sob a [licença MIT](LICENSE).

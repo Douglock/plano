@@ -112,6 +112,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         strip.inTurn = { [weak self] work in self?.inTurn(work) }
         strip.isPaused = { [weak self] in self?.palette.isVisible ?? true }
         strip.newShare = { [weak self] in self?.newColumnShare ?? 0.5 }
+        strip.knownShare = { [weak self] bundleID in
+            guard let self, remembersWidths, let share = defaults.dictionary(forKey: "stripAppShares")?[bundleID] as? Double,
+                  share.isFinite else { return nil }
+            return min(1, max(0.1, share))
+        }
+        strip.noteShare = { [weak self] bundleID, share in
+            guard let self, remembersWidths else { return }
+            var all = defaults.dictionary(forKey: "stripAppShares") ?? [:]
+            all[bundleID] = share
+            defaults.set(all, forKey: "stripAppShares")
+        }
         engine.homeFrame = { [weak self] in self?.strip.home(of: $0) }
         HotkeyCenter.shared.onStripToggle = { [weak self] in self?.toggleStrip() }
         HotkeyCenter.shared.onStripKey = { [weak self] i in
@@ -131,6 +142,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         let saved = defaults.double(forKey: "stripNewShare")
         return saved > 0 ? saved : 0.5
     }
+
+    /// Whether an app's windows open on the strip as wide as you last made one.
+    private var remembersWidths: Bool { defaults.object(forKey: "stripRemembersWidths") as? Bool ?? true }
 
     private func startStrip() async {
         AX.refreshTrust()
@@ -1129,6 +1143,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             defaultLayouts: [2, 3, 4].map(defaultLayout(for:)),
             opening: stripOn ? .strip : defaults.bool(forKey: "automaticTiling") ? .tiling : .nothing,
             newColumnShare: newColumnShare,
+            remembersWidths: remembersWidths,
             stripFingers: stripFingers,
             stripSideWheel: stripSideWheel,
             stripPausesStageManager: pausesStageManager ?? false,
@@ -1211,6 +1226,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             }
         case .newColumnShare(let share):
             defaults.set(share, forKey: "stripNewShare")
+        case .remembersWidths(let on):
+            defaults.set(on, forKey: "stripRemembersWidths")
+            // Starting over is what turning it off and on is for.
+            if !on { defaults.removeObject(forKey: "stripAppShares") }
         case .stripFingers(let fingers):
             defaults.set(fingers, forKey: "stripFingers")
             strip.setGestures(fingers: fingers, sideWheel: stripSideWheel)
@@ -1340,42 +1359,46 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         guard !checkingUpdates else { return }
         checkingUpdates = true
+        toast.show(L("Buscando atualizações…", "Checking for updates…"))
         Task {
             defer { checkingUpdates = false }
             let alert = NSAlert()
-            let configured = Bundle.main.object(forInfoDictionaryKey: "PlanoUpdateFeedURL") as? String
-            let feed = configured.flatMap { URL(string: $0) } ?? UpdateChannel.localFolder.appendingPathComponent("latest.json")
-            let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? ""
-            var target: URL?
+            var links: [URL] = []
             do {
-                guard let installed = Int(build) else { throw URLError(.cannotParseResponse) }
-                if let release = try await UpdateChannel.available(at: feed, installedBuild: installed) {
-                    alert.messageText = L("Plano " + release.version + " disponível", "Plano " + release.version + " is available")
-                    target = URL(string: release.download.absoluteString, relativeTo: feed)?.absoluteURL
-                    alert.addButton(withTitle: L("Abrir pacote", "Open Package"))
-                    alert.addButton(withTitle: L("Depois", "Later"))
+                if let version = try await UpdateChannel.newer(than: Self.version) {
+                    alert.messageText = L("Plano \(version) disponível", "Plano \(version) is available")
+                    alert.informativeText = L("Você usa a \(Self.version). Baixe a nova, encerre o Plano e troque o app em Aplicativos: seus espaços continuam no lugar. O macOS pode pedir de novo a permissão das janelas.",
+                                              "You have \(Self.version). Download the new one, quit Plano and replace the app in Applications: your spaces stay where they are. macOS may ask for the window permission again.")
+                    alert.addButton(withTitle: L("Baixar", "Download"))
+                    alert.addButton(withTitle: L("Ver novidades", "What’s New"))
+                    alert.addButton(withTitle: L("Depois", "Later")).keyEquivalent = "\u{1b}"
+                    links = [UpdateChannel.download, UpdateChannel.changes]
                 } else {
-                    alert.messageText = L("Você está na versão mais recente deste canal.", "You’re using the latest version on this channel.")
+                    alert.messageText = L("O Plano está atualizado", "Plano is up to date")
+                    alert.informativeText = L("A \(Self.version) é a versão mais recente.", "\(Self.version) is the latest version.")
                 }
             } catch {
-                alert.messageText = L("Não foi possível verificar atualizações.", "Couldn’t check for updates.")
-                alert.informativeText = error.localizedDescription
+                alert.messageText = L("Não foi possível verificar atualizações", "Couldn’t check for updates")
+                alert.informativeText = UpdateChannel.explain(error)
+                alert.addButton(withTitle: "OK")
+                alert.addButton(withTitle: L("Abrir a página de versões", "Open the Releases Page"))
+                NSApp.activate()
+                if alert.runModal() == .alertSecondButtonReturn { NSWorkspace.shared.open(UpdateChannel.changes) }
+                return
             }
-            if feed.isFileURL {
-                alert.informativeText += L("\nCanal local deste Mac. O canal online ainda não foi publicado.", "\nLocal channel on this Mac. The online channel hasn’t been published yet.")
-            }
-            if alert.buttons.isEmpty { alert.addButton(withTitle: "OK") }
             NSApp.activate()
-            if alert.runModal() == .alertFirstButtonReturn, let target { NSWorkspace.shared.open(target) }
+            let choice = alert.runModal().rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue
+            if links.indices.contains(choice) { NSWorkspace.shared.open(links[choice]) }
         }
     }
+
+    private static var version: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "" }
 
     @objc private func aboutPlano() {
         let alert = NSAlert()
         alert.icon = NSApp.applicationIconImage
         alert.messageText = "Plano"
-        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
-        alert.informativeText = L("Versão \(version) · Organizador de janelas para macOS\n\nFeito por Douglas Sant'ana 🇧🇷", "Version \(version) · Window manager for macOS\n\nMade by Douglas Sant'ana 🇧🇷")
+        alert.informativeText = L("Versão \(Self.version) · Organizador de janelas para macOS\n\nFeito no Brasil por Doug San 🇧🇷", "Version \(Self.version) · Window manager for macOS\n\nMade in Brazil by Doug San 🇧🇷")
         alert.addButton(withTitle: L("Fechar", "Close"))
         alert.addButton(withTitle: "Instagram · @dougsan")
         let license = Bundle.main.url(forResource: "LICENSE", withExtension: "txt")

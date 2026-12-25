@@ -63,9 +63,26 @@ public enum Geometry {
 
     /// A window's way back, kept on a connected display: if `rect` is on none of
     /// `screens` (the display it was parked from is gone), it moves to the first one,
-    /// shrunk to fit if needed.
-    public static func keptOnScreen(_ rect: CGRect, screens: [CGRect]) -> CGRect {
-        guard let first = screens.first, bestScreen(for: rect, among: screens) == nil else { return rect }
+    /// shrunk to fit if needed. If only an edge of it shows, too little to see or grab, or
+    /// its title bar is off every display, it slides back into the display it is most on.
+    /// `minimum` is the width that must show (never more than half the window); 0 leaves
+    /// every window that shows at all where it is.
+    public static func keptOnScreen(_ rect: CGRect, screens: [CGRect], minimum: CGFloat = 120) -> CGRect {
+        guard let first = screens.first else { return rect }
+        if let best = bestScreen(for: rect, among: screens) {
+            let screen = screens[best], shows = screen.intersection(rect)
+            var across: CGFloat = 0, end = -CGFloat.infinity
+            for part in screens.map({ $0.intersection(rect) }).filter({ !$0.isEmpty }).sorted(by: { $0.minX < $1.minX }) {
+                across += max(0, part.maxX - max(part.minX, end))
+                end = max(end, part.maxX)
+            }
+            let title = CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: min(40, rect.height))
+            guard minimum > 0, across < min(minimum, rect.width / 2) || shows.height < min(minimum / 3, rect.height / 2)
+                || !screens.contains(where: { !$0.intersection(title).isEmpty }) else { return rect }
+            let size = CGSize(width: min(rect.width, screen.width), height: min(rect.height, screen.height))
+            return CGRect(origin: CGPoint(x: min(max(rect.minX, screen.minX), screen.maxX - size.width),
+                                          y: min(max(rect.minY, screen.minY), screen.maxY - size.height)), size: size)
+        }
         let size = CGSize(width: min(rect.width, first.width), height: min(rect.height, first.height))
         return CGRect(origin: CGPoint(x: first.midX - size.width / 2, y: first.midY - size.height / 2), size: size)
     }

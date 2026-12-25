@@ -175,7 +175,6 @@ final class StripGestures {
 
     private var ride: WheelRide?
     private var wheelTimer: Timer?
-    private var turns = 0
     /// A driver's make-believe swipe we took from its first event, and keep to its last.
     private var driverSwipe = false
 
@@ -183,7 +182,6 @@ final class StripGestures {
         let now = ProcessInfo.processInfo.systemUptime
         if ride == nil {
             ride = WheelRide(at: now)
-            turns = 0
             onBegin(point)
             let timer = Timer(timeInterval: 1.0 / 120, repeats: true) { [weak self] _ in
                 MainActor.assumeIsolated { self?.wheelFrame() }
@@ -191,7 +189,6 @@ final class StripGestures {
             RunLoop.main.add(timer, forMode: .common)
             wheelTimer = timer
         }
-        turns += 1
         ride?.turn(points, at: now)
     }
 
@@ -203,7 +200,6 @@ final class StripGestures {
         wheelTimer?.invalidate()
         wheelTimer = nil
         ride = nil
-        Log.file("Strip moved with the side wheel, \(turns) steps")
         onEnd(0, lean)
     }
 
@@ -232,7 +228,6 @@ final class StripGestures {
         touching = down.count
         guard down.count == fingers else {
             if touch?.moving == true {
-                Log.file("Strip moved with \(fingers) fingers")
                 onEnd(velocity, 0)
             }
             touch = nil

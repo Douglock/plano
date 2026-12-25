@@ -104,3 +104,48 @@ private func spill(_ origin: CGPoint, onto others: [CGRect]) -> CGFloat {
         }
     }
 }
+
+// MARK: A sliver of a window isn't a place to return to
+
+@Test func aSliverSlidesBackIntoItsDisplay() {
+    let main = CGRect(x: 0, y: 0, width: 3440, height: 1440)
+    // What an app reopened past the edge of the strip had: 60 points in view.
+    let sliver = CGRect(x: -1506, y: 42, width: 1566, height: 1307)
+    #expect(Geometry.keptOnScreen(sliver, screens: [main]) == CGRect(x: 0, y: 42, width: 1566, height: 1307))
+    #expect(Geometry.keptOnScreen(CGRect(x: 100, y: 1430, width: 800, height: 600), screens: [main]).maxY == 1440)
+    // Half out on purpose stays where it is, and so does a window across two displays.
+    let half = CGRect(x: -700, y: 42, width: 1400, height: 900)
+    #expect(Geometry.keptOnScreen(half, screens: [main]) == half)
+    let across = CGRect(x: 3380, y: 42, width: 160, height: 900)
+    #expect(Geometry.keptOnScreen(across, screens: [main, CGRect(x: 3440, y: 0, width: 1512, height: 982)]) == across)
+
+    // Where "too little" starts: 120 points across, 40 down, or half of a small window.
+    func kept(_ x: CGFloat, _ y: CGFloat, _ w: CGFloat, _ h: CGFloat) -> CGPoint {
+        Geometry.keptOnScreen(CGRect(x: x, y: y, width: w, height: h), screens: [main]).origin
+    }
+    #expect(kept(3320, 100, 800, 600) == CGPoint(x: 3320, y: 100))
+    #expect(kept(3321, 100, 800, 600) == CGPoint(x: 2640, y: 100))
+    #expect(kept(100, 1400, 800, 600) == CGPoint(x: 100, y: 1400))
+    #expect(kept(100, 1401, 800, 600) == CGPoint(x: 100, y: 840))
+    #expect(kept(-100, 100, 200, 300) == CGPoint(x: -100, y: 100))
+    #expect(kept(-101, 100, 200, 300) == CGPoint(x: 0, y: 100))
+    // A title bar above every display can't be grabbed.
+    #expect(kept(200, -800, 1200, 900) == CGPoint(x: 200, y: 0))
+    // Undo puts back what was there, slivers too.
+    #expect(Geometry.keptOnScreen(sliver, screens: [main], minimum: 0) == sliver)
+    // Opened on a running strip: at least half must show.
+    let third = CGRect(x: 2900, y: 42, width: 1566, height: 900)
+    #expect(Geometry.keptOnScreen(third, screens: [main]) == third)
+    #expect(Geometry.keptOnScreen(third, screens: [main], minimum: .infinity).maxX == 3440)
+    // Displays one above the other show the same width, not twice as much.
+    let stacked = [CGRect(x: 0, y: -1440, width: 2560, height: 1440), CGRect(x: 0, y: 0, width: 2560, height: 1440)]
+    #expect(Geometry.keptOnScreen(CGRect(x: -1430, y: -600, width: 1500, height: 1200), screens: stacked).minX == 0)
+}
+
+@Test func versionsCompareByNumber() {
+    #expect(Version.isNewer("0.10.0", than: "0.9.1"))
+    #expect(Version.isNewer("1.0", than: "0.9.9"))
+    #expect(!Version.isNewer("0.9.0", than: "0.9.0"))
+    #expect(!Version.isNewer("0.9", than: "0.9.0"))
+    #expect(!Version.isNewer("0.8.4", than: "0.9.0"))
+}

@@ -313,9 +313,7 @@ final class AutomaticTiling {
         let screens = ScreenInfo.all()
         guard !screens.isEmpty,
               let rows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else { return false }
-        let apps = NSWorkspace.shared.runningApplications.filter {
-            $0.activationPolicy == .regular && $0 != .current && !$0.isHidden
-        }
+        let apps = RegularApps.all().filter { !$0.isHidden }
         let eligible = Set(apps.map(\.processIdentifier))
         var visiblePIDs = Set<pid_t>()
         let bounds = screens.map(\.frame)

@@ -66,8 +66,7 @@ final class WindowEngine {
     /// of hidden apps (which report the AXDialog subrole while hidden).
     func inventory(apps: [NSRunningApplication]? = nil, visibleIDs: Set<CGWindowID>? = nil) -> [LiveWindow] {
         var result: [LiveWindow] = []
-        for app in apps ?? NSWorkspace.shared.runningApplications
-        where app.activationPolicy == .regular && app != .current {
+        for app in apps ?? RegularApps.all() {
             guard let bundleID = app.bundleIdentifier, bundleID != "app.plano.workspaces" else { continue }
             let appElement = AX.app(app.processIdentifier)
             guard let initial = AX.windowList(appElement) else { continue }
@@ -386,7 +385,7 @@ final class WindowEngine {
         guard !screens.isEmpty else { return quickLayoutUndo.count }
         let attempts = quickLayoutUndo.compactMap { window, original -> (LiveWindow, CGRect)? in
             guard !window.app.isTerminated else { return nil }
-            let target = Geometry.keptOnScreen(original, screens: screens)
+            let target = Geometry.keptOnScreen(original, screens: screens, minimum: 0)
             if AX.frame(window.element) != nil { move(window, to: target) }
             return (window, target)
         }
@@ -1071,7 +1070,7 @@ final class WindowEngine {
     private func unpark(_ win: LiveWindow) {
         guard let id = win.windowID, let entry = ledger.entries[id], entry.bundleID == win.bundleID else { return }
         // The display it was parked from may be gone: come back to one that's connected.
-        let target = Geometry.keptOnScreen(entry.savedFrame, screens: ScreenInfo.all().map(\.frame))
+        let target = Geometry.keptOnScreen(entry.savedFrame, screens: ScreenInfo.all().map(\.visible))
         move(win, to: target)
         if let now = AX.frame(win.element), abs(now.minX - target.minX) <= 16, abs(now.minY - target.minY) <= 16 {
             ledger.entries[id] = nil

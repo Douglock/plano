@@ -21,13 +21,14 @@ framework="$app/Contents/Frameworks/Sparkle.framework"
 mkdir -p "$app/Contents/Frameworks"
 ditto --norsrc --noextattr --noacl "$sparkle/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework" "$framework"
 xattr -cr "$framework"
+# Sparkle looks only when asked, like the rest of Plano.
 # A public channel: the appcast URL and the public key that update packages must match.
 if [[ -n "${PLANO_UPDATE_FEED_URL:-}" ]]; then
     [[ "$PLANO_UPDATE_FEED_URL" == https://*/appcast.xml ]] || { echo "Update feed must be an HTTPS URL ending in /appcast.xml" >&2; exit 1; }
     : "${PLANO_UPDATE_PUBLIC_KEY:?Sparkle public EdDSA key required (generate_keys -p)}"
     plutil -insert SUFeedURL -string "$PLANO_UPDATE_FEED_URL" "$app/Contents/Info.plist"
     plutil -insert SUPublicEDKey -string "$PLANO_UPDATE_PUBLIC_KEY" "$app/Contents/Info.plist"
-    plutil -insert SUEnableAutomaticChecks -bool true "$app/Contents/Info.plist"
+    plutil -insert SUEnableAutomaticChecks -bool false "$app/Contents/Info.plist"
 fi
 cat LICENSE THIRD_PARTY_NOTICES.md > "$app/Contents/Resources/LICENSE.txt"
 swift -target "$(uname -m)-apple-macosx14.0" -module-cache-path "$build/icon-cache" \
@@ -58,8 +59,6 @@ if [[ "${PLANO_DISTRIBUTION:-0}" == 1 ]]; then
     ditto -c -k --norsrc --noextattr --noacl --keepParent "$app" "$build/Plano-macOS.zip"
 fi
 version=$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")
-number=$(plutil -extract CFBundleVersion raw "$app/Contents/Info.plist")
-printf '{"version":"%s","build":%s,"download":"Plano-macOS.zip"}\n' "$version" "$number" > "$build/latest.json"
 # What goes on the server: the package and the appcast that announces it, signed
 # with the private key kept in this Mac's keychain.
 if [[ -n "${PLANO_UPDATE_FEED_URL:-}" ]]; then
