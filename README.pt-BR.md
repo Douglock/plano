@@ -10,10 +10,10 @@ O Plano é um organizador de janelas que fica na barra de menus do Mac. Ele arru
 
 1. Abra o DMG, arraste o Plano para Aplicativos e abra.
 2. O macOS avisa que não pôde verificar o app. Feche o aviso.
-3. Abra **Ajustes do Sistema → Privacidade e Segurança**, role até o fim e clique em **Abrir Mesmo Assim**. Isso só acontece uma vez por versão.
+3. Abra **Ajustes do Sistema → Privacidade e Segurança**, role até o fim e clique em **Abrir Mesmo Assim**. Isso só acontece uma vez.
 4. Permita que o Plano controle as janelas quando ele pedir.
 
-O aviso aparece porque o Plano não é autenticado pela Apple, o que exige uma conta paga de desenvolvedor. O código está todo aqui, se você preferir conferir ou compilar. Depois de instalar uma versão nova, o macOS pode pedir de novo a permissão do passo 4. Para saber se há versão nova, use **Ferramentas → Buscar atualizações** no menu do Plano (a partir da 0.9.1): é a única hora em que ele usa a internet. Na hora de trocar o app, encerre o Plano antes.
+O aviso aparece porque o Plano não é autenticado pela Apple, o que exige uma conta paga de desenvolvedor. O código está todo aqui, se você preferir conferir ou compilar. O Plano avisa quando há versão nova e instala quando você mandar. Se você usa a 0.9.3 ou anterior, baixe o DMG mais uma vez, encerre o Plano, troque o app e libere de novo o passo 4. O Plano só usa a internet para isso: uma vez por dia, pergunta a plano.theds.com.br qual é a versão mais recente. Dá para desligar em **Configurações → Geral**.
 
 ### Compilar você mesmo
 

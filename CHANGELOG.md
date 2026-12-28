@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.9.4 (2026-12-28)
+
+### Added
+- **Automatic updates.** Once a day Plano asks its site for the latest version and tells you when there is one. You choose when to install, and Plano downloads, replaces itself and reopens. Turn the check off in Settings → General.
+
+### Changed
+- Plano is now signed with a certificate of its own, the same in every version. Coming from 0.9.3 or earlier, macOS asks for the window permission once more.
+
+### Fixed
+- Turning off “Open each app at the width you last gave it” forgets the saved widths again.
+
 ## 0.9.3 (2026-12-25)
 
 ### Added

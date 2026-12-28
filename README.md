@@ -64,10 +64,10 @@ Stage Manager gives every new window a stage of its own, so the strip works best
 
 1. Open the DMG, drag Plano to Applications and open it.
 2. macOS says it can't check the app. Close the message.
-3. Open **System Settings → Privacy & Security**, scroll down and click **Open Anyway**. You only do this once per version.
+3. Open **System Settings → Privacy & Security**, scroll down and click **Open Anyway**. You only do this once.
 4. Allow Plano to control windows in **Privacy & Security → Accessibility** (on macOS 27.3 or later, **System & App Protection Override**).
 
-macOS shows that message because Plano isn't notarized, which needs a paid Apple developer account. The code is all here if you'd rather check it or build it yourself. After you install a new version, macOS may ask for the permission in step 4 again.
+macOS shows that message because Plano isn't notarized, which needs a paid Apple developer account. The code is all here if you'd rather check it or build it yourself. Plano tells you when there is a new version and installs it when you say so. Coming from 0.9.3 or earlier, download the DMG once more and allow step 4 again.
 
 ### Build it yourself
 
@@ -93,7 +93,7 @@ Plano has no account and no analytics. Everything stays on your Mac:
 - `~/Library/Application Support/Plano/strip.json` remembers where each window was before the strip, so it can go back even after a crash.
 - `~/Library/Logs/Plano/rooms.log` is a local log for troubleshooting. It can contain app names and window titles, so check it before sharing.
 
-Plano goes online only when you choose **Tools → Check for Updates**, to ask GitHub for the number of the latest version.
+Plano goes online only for updates: once a day it asks plano.theds.com.br for the latest version, and downloads it from GitHub if you choose to install. Turn the daily check off in **Settings → General**. A copy you build yourself only looks when you choose **Tools → Check for Updates**.
 
 ## How it's built
 

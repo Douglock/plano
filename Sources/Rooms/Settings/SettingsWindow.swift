@@ -8,6 +8,8 @@ final class SettingsWindow {
         let opensAtLogin: Bool
         let showsInDock: Bool
         let showsSpaceName: Bool
+        /// Nil in a build without an update channel.
+        let checksUpdates: Bool?
         let shortcut: Shortcut
         let arrangeShortcut: Shortcut
         /// For 2, 3, and 4 or more windows.
@@ -36,7 +38,7 @@ final class SettingsWindow {
     }
 
     enum Change {
-        case language(InterfaceLanguage), login(Bool), dock(Bool), spaceName(Bool), shortcut(Shortcut), arrangeShortcut(Shortcut), recording(Bool), defaultLayout(Int, LayoutKind), opening(Opening), newColumnShare(Double), remembersWidths(Bool), stripFingers(Int), stripSideWheel(Bool), stripPausesStageManager(Bool), stripShortcut(StripCommand, Shortcut?), resetStripShortcuts, snapKeys(Bool), stageManager(Bool)
+        case language(InterfaceLanguage), login(Bool), dock(Bool), spaceName(Bool), checksUpdates(Bool), shortcut(Shortcut), arrangeShortcut(Shortcut), recording(Bool), defaultLayout(Int, LayoutKind), opening(Opening), newColumnShare(Double), remembersWidths(Bool), stripFingers(Int), stripSideWheel(Bool), stripPausesStageManager(Bool), stripShortcut(StripCommand, Shortcut?), resetStripShortcuts, snapKeys(Bool), stageManager(Bool)
     }
 
     var onChange: (Change) -> Void = { _ in }
@@ -47,6 +49,8 @@ final class SettingsWindow {
     private let shortcut = ShortcutRecorder()
     private let arrangeShortcut = ShortcutRecorder()
     private let login = NSButton(checkboxWithTitle: L("Abrir o Plano ao iniciar a sessão", "Open Plano at login"), target: nil, action: nil)
+    private let updates = NSButton(checkboxWithTitle: L("Buscar atualizações uma vez por dia", "Check for updates once a day"), target: nil, action: nil)
+    private let updatesNote = NSTextField(wrappingLabelWithString: L("O Plano só usa a internet para isso: pergunta ao site dele qual é a versão mais nova. Você decide quando instalar.", "This is all Plano uses the internet for: it asks its site for the latest version. You decide when to install."))
     /// What ⌃⌥O does with 2, 3, and 4 or more windows.
     private let layoutPickers = [NSPopUpButton(), NSPopUpButton(), NSPopUpButton()]
     private static let layoutChoices: [[LayoutKind]] = [[.columns, .rows], [.focus, .columns, .rows], [.grid, .focus, .columns]]
@@ -69,6 +73,7 @@ final class SettingsWindow {
         let window = existing ?? build()
         self.window = window
         refresh(state)
+        if existing == nil { changeTab() }   // the update rows may have just been hidden
         if existing == nil { window.center() }
         NSApp.activate()
         window.makeKeyAndOrderFront(nil)
@@ -80,6 +85,9 @@ final class SettingsWindow {
         placement.selectItem(at: state.showsInDock ? 1 : 0)
         menuName.state = state.showsSpaceName ? .on : .off
         login.state = state.opensAtLogin ? .on : .off
+        updates.state = state.checksUpdates == true ? .on : .off
+        updates.isHidden = state.checksUpdates == nil
+        updatesNote.isHidden = updates.isHidden
         shortcut.shortcut = state.shortcut
         arrangeShortcut.shortcut = state.arrangeShortcut
         for (i, picker) in layoutPickers.enumerated() where state.defaultLayouts.indices.contains(i) {
@@ -120,7 +128,7 @@ final class SettingsWindow {
             recorder.onRecordingChange = { [weak self] in self?.onChange(.recording($0)) }
             return (command, recorder)
         }
-        for control in [language, placement, menuName, login, opening, newWidth, rememberWidths, fingers, sideWheel, pauseStage, resetKeys, snap, stage] + layoutPickers {
+        for control in [language, placement, menuName, login, updates, opening, newWidth, rememberWidths, fingers, sideWheel, pauseStage, resetKeys, snap, stage] + layoutPickers {
             control.target = self
             control.action = #selector(change(_:))
         }
@@ -143,6 +151,8 @@ final class SettingsWindow {
             row(L("Mostrar o Plano em", "Show Plano in"), control: placement),
             menuName,
             login,
+            updates,
+            style(updatesNote),
         ])
         let keyboard = group(L("Teclado", "Keyboard"), [
             row(L("Abrir a paleta", "Open palette"), control: shortcut),
@@ -261,7 +271,10 @@ final class SettingsWindow {
     }
 
     private func note(_ text: String) -> NSTextField {
-        let label = NSTextField(wrappingLabelWithString: text)
+        style(NSTextField(wrappingLabelWithString: text))
+    }
+
+    private func style(_ label: NSTextField) -> NSTextField {
         label.font = .systemFont(ofSize: 11)
         label.textColor = .secondaryLabelColor
         label.preferredMaxLayoutWidth = 468
@@ -285,6 +298,7 @@ final class SettingsWindow {
             if InterfaceLanguage.allCases.indices.contains(index) { onChange(.language(InterfaceLanguage.allCases[index])) }
         case placement: onChange(.dock(placement.indexOfSelectedItem == 1))
         case menuName: onChange(.spaceName(menuName.state == .on))
+        case updates: onChange(.checksUpdates(updates.state == .on))
         case login: onChange(.login(login.state == .on))
         case let picker as NSPopUpButton where layoutPickers.contains(picker):
             let i = layoutPickers.firstIndex(of: picker) ?? 0

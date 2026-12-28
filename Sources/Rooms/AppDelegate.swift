@@ -1,17 +1,12 @@
 import AppKit
 import RoomsCore
 import ServiceManagement
-import Sparkle
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var statusItem: NSStatusItem!
     private var checkingUpdates = false
-    /// Sparkle downloads, verifies and installs updates. It only exists in a build
-    /// made with a public update channel; a local build keeps the manual check.
-    private lazy var updater: SPUStandardUpdaterController? =
-        Bundle.main.object(forInfoDictionaryKey: "SUFeedURL") is String
-            ? SPUStandardUpdaterController(startingUpdater: true, updaterDelegate: nil, userDriverDelegate: nil) : nil
+    private let updater = Updater()
     private let settings = SettingsWindow()
     private let palette = PaletteController()
     private let engine = WindowEngine()
@@ -351,8 +346,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         AX.limitWaits()
+        InterfaceLanguage.shareWithSystem()
         settings.onChange = { [weak self] in self?.changeSetting($0) }
-        _ = updater   // starts the scheduled update checks
+        updater?.onFound = { [weak self] version in
+            self?.toast.show(L("Plano \(version) disponível", "Plano \(version) is available"),
+                             detail: L("Também fica no menu do Plano", "It’s also in Plano’s menu"),
+                             action: (L("Atualizar…", "Update…"), { self?.checkUpdates() }))
+        }
+        updater?.start()
         applyDockPreference()
         installEditMenu()
         reloadRooms()
@@ -1017,6 +1018,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         recoverIfNeeded()
         menu.removeAllItems()
 
+        if let version = updater?.waiting {
+            let update = item(L("Atualizar para o Plano \(version)…", "Update to Plano \(version)…"), #selector(checkUpdates))
+            update.image = NSImage(systemSymbolName: "arrow.down.circle.fill", accessibilityDescription: nil)
+            menu.addItem(update)
+            menu.addItem(.separator())
+        }
         if !AX.isTrusted { menu.addItem(item(L("Configurar acesso às janelas…", "Set Up Window Access…"), #selector(allowAccessibility))) }
         let open = item(L("Mesa atual e espaços…", "Current Desktop and Spaces…"), #selector(openPalette))
         open.image = NSImage(systemSymbolName: "magnifyingglass", accessibilityDescription: nil)
@@ -1181,6 +1188,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             opensAtLogin: SMAppService.mainApp.status == .enabled,
             showsInDock: defaults.bool(forKey: "showInDock"),
             showsSpaceName: defaults.object(forKey: "showSpaceName") as? Bool ?? true,
+            checksUpdates: updater?.checksDaily,
             shortcut: HotkeyCenter.shared.current ?? savedPaletteShortcut,
             arrangeShortcut: HotkeyCenter.shared.currentArrange ?? .arrangeDefault,
             defaultLayouts: [2, 3, 4].map(defaultLayout(for:)),
@@ -1222,6 +1230,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             do {
                 try launcher.run()
                 defaults.set(language.rawValue, forKey: InterfaceLanguage.preferenceKey)
+                InterfaceLanguage.shareWithSystem()
                 NSApp.terminate(nil)
             } catch {
                 alert(L("Não foi possível reabrir o Plano", "Could Not Reopen Plano"), error.localizedDescription)
@@ -1247,6 +1256,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case .dock(let show):
             defaults.set(show, forKey: "showInDock")
             applyDockPreference()
+        case .checksUpdates(let on):
+            updater?.checksDaily = on
         case .spaceName(let show):
             defaults.set(show, forKey: "showSpaceName")
             updateStatusTitle()
@@ -1272,7 +1283,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case .remembersWidths(let on):
             defaults.set(on, forKey: "stripRemembersWidths")
             // Starting over is what turning it off and on is for.
-            if !on { defaults.removeObject(forKey: "stripAppShares") }
+            if !on {
+                stripWidths = ColumnWidths()
+                defaults.removeObject(forKey: "stripWidths")
+            }
         case .stripFingers(let fingers):
             defaults.set(fingers, forKey: "stripFingers")
             strip.setGestures(fingers: fingers, sideWheel: stripSideWheel)
@@ -1396,11 +1410,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     @objc private func checkUpdates() {
-        if let updater {
-            NSApp.activate()
-            updater.checkForUpdates(nil)
-            return
-        }
+        if let updater { return updater.check() }
         guard !checkingUpdates else { return }
         checkingUpdates = true
         toast.show(L("Buscando atualizações…", "Checking for updates…"))

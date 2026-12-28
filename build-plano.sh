@@ -21,14 +21,16 @@ framework="$app/Contents/Frameworks/Sparkle.framework"
 mkdir -p "$app/Contents/Frameworks"
 ditto --norsrc --noextattr --noacl "$sparkle/Sparkle.xcframework/macos-arm64_x86_64/Sparkle.framework" "$framework"
 xattr -cr "$framework"
-# Sparkle looks only when asked, like the rest of Plano.
-# A public channel: the appcast URL and the public key that update packages must match.
+# A public channel (see release.sh): the appcast URL and the public key that update
+# packages must match. Without one, Plano only looks for updates when asked.
 if [[ -n "${PLANO_UPDATE_FEED_URL:-}" ]]; then
     [[ "$PLANO_UPDATE_FEED_URL" == https://*/appcast.xml ]] || { echo "Update feed must be an HTTPS URL ending in /appcast.xml" >&2; exit 1; }
     : "${PLANO_UPDATE_PUBLIC_KEY:?Sparkle public EdDSA key required (generate_keys -p)}"
     plutil -insert SUFeedURL -string "$PLANO_UPDATE_FEED_URL" "$app/Contents/Info.plist"
     plutil -insert SUPublicEDKey -string "$PLANO_UPDATE_PUBLIC_KEY" "$app/Contents/Info.plist"
-    plutil -insert SUEnableAutomaticChecks -bool false "$app/Contents/Info.plist"
+    plutil -insert SUEnableAutomaticChecks -bool true "$app/Contents/Info.plist"
+    # Installing is always your call: no "install future updates automatically".
+    plutil -insert SUAllowsAutomaticUpdates -bool false "$app/Contents/Info.plist"
 fi
 cat LICENSE THIRD_PARTY_NOTICES.md > "$app/Contents/Resources/LICENSE.txt"
 swift -target "$(uname -m)-apple-macosx14.0" -module-cache-path "$build/icon-cache" \
@@ -65,7 +67,12 @@ if [[ -n "${PLANO_UPDATE_FEED_URL:-}" ]]; then
     release="$build/release"
     rm -rf "$release" && mkdir -p "$release"
     cp "$build/Plano-macOS.zip" "$release/Plano-$version.zip"
-    "$sparkle/bin/generate_appcast" --download-url-prefix "${PLANO_UPDATE_FEED_URL%appcast.xml}" "$release"
+    # The release notes are this version's section of the changelog.
+    awk -v v="## $version " 'index($0, "## ") == 1 { on = index($0, v) == 1; next } on' CHANGELOG.md \
+        | sed -E 's#</?kbd>##g' > "$release/Plano-$version.md"
+    "$sparkle/bin/generate_appcast" --account "${PLANO_UPDATE_KEY_ACCOUNT:-ed25519}" --embed-release-notes \
+        --link "https://plano.theds.com.br" \
+        --download-url-prefix "${PLANO_UPDATE_DOWNLOAD_PREFIX:-${PLANO_UPDATE_FEED_URL%appcast.xml}}" "$release"
     printf '%s\n' "$release"
 fi
 printf '%s\n' "$build/Plano-macOS.zip"
