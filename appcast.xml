@@ -3,24 +3,19 @@
     <channel>
         <title>Plano</title>
         <item>
-            <title>0.9.4</title>
-            <pubDate>Sun, 27 Dec 2026 15:17:45 -0300</pubDate>
+            <title>0.9.5</title>
+            <pubDate>Mon, 28 Dec 2026 21:16:32 -0300</pubDate>
             <link>https://plano.theds.com.br</link>
-            <sparkle:version>40</sparkle:version>
-            <sparkle:shortVersionString>0.9.4</sparkle:shortVersionString>
+            <sparkle:version>41</sparkle:version>
+            <sparkle:shortVersionString>0.9.5</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
             <description sparkle:format="markdown"><![CDATA[
-### Added
-- **Automatic updates.** Once a day Plano asks its site for the latest version and tells you when there is one. You choose when to install, and Plano downloads, replaces itself and reopens. Turn the check off in Settings → General.
-
 ### Changed
-- Plano is now signed with a certificate of its own, the same in every version. Coming from 0.9.3 or earlier, macOS asks for the window permission once more.
-
-### Fixed
-- Turning off “Open each app at the width you last gave it” forgets the saved widths again.
+- **The strip uses the whole display.** Windows that don't reach the edges grow to fill it, and so does a window alone. Give one a width and it keeps it, while the others take the room left. When there is no room for all, each goes back to its own width and the strip scrolls.
+- The width key goes on from the width you see.
 
 ]]></description>
-            <enclosure url="https://github.com/Douglock/plano/releases/download/v0.9.4/Plano-0.9.4.zip" length="3128467" type="application/octet-stream" sparkle:edSignature="QuTGvZZ2fuDzQ7+maDVLYl3CTBwianRFJgdG0lCSDxWQN6CfMKo77PTRcf/J6qcbYO7bqoeB7zhpfvkFPgqPAg=="/>
+            <enclosure url="https://github.com/Douglock/plano/releases/download/v0.9.5/Plano-0.9.5.zip" length="3128739" type="application/octet-stream" sparkle:edSignature="kmKLdxO3fyR3aXrYWA4VG2Tq61D2FfEXqPloOX4/em3mvcgvHiFNmnat0ZDZ3XMFVVK9BbVZuFkahyoE6m5JCw=="/>
         </item>
     </channel>
 </rss>
