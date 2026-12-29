@@ -167,7 +167,7 @@ final class SettingsWindow {
         ])
         let onOpen = group(L("Quando uma janela abre", "When a window opens"), [
             row(L("O Plano faz", "Plano does"), control: opening),
-            note(L("No mosaico, as outras encolhem para dar lugar. Na faixa, nenhuma muda de tamanho: a nova entra ao lado e a mesa rola.", "With tiling, the others shrink to make room. On the strip nothing changes size: the new one goes beside, and the desktop scrolls.")),
+            note(L("No mosaico, as outras encolhem para dar lugar. Na faixa, cada uma tem a sua largura: a nova entra ao lado e a mesa rola.", "With tiling, the others shrink to make room. On the strip each one has its own width: the new one goes beside, and the desktop scrolls.")),
         ])
         let windows = group(L("Janelas", "Windows"), [
             snap, stage,

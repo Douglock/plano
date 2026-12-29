@@ -77,8 +77,13 @@ public struct ScrollStrip: Equatable, Codable, Sendable {
     public private(set) var columns: [Column] = []
     public private(set) var hidden: Set<ID> = []
     public private(set) var focus: ID?
-    /// How far the strip is scrolled, in points. Negative while a short strip is centred.
+    /// How far the strip is scrolled, in points. Negative while a narrow column alone is centred.
     public var offset: CGFloat = 0
+    /// The window you last gave a width to.
+    private var kept: ID?
+    /// It got that width while it was alone on the display. Optional: strips saved before
+    /// 0.9.5 don't have it.
+    private var keptAlone: Bool?
     /// Widths from before a layout picture, for going back to the chain.
     private var looseShares: [ID: Double] = [:]
 
@@ -187,6 +192,7 @@ public struct ScrollStrip: Equatable, Codable, Sendable {
         hidden = hidden.filter { !gone($0) }
         looseShares = looseShares.filter { !gone($0.key) }
         if let id = focus, gone(id) { focus = nil }
+        if let id = kept, gone(id) { kept = nil }
     }
 
     private mutating func repairFocus(near index: Int? = nil) {
@@ -320,16 +326,41 @@ public struct ScrollStrip: Equatable, Codable, Sendable {
 
     // MARK: Widths
 
+    /// The width of each shown column as you see it: columns that together leave room on
+    /// the display grow to fill it, each in proportion to its own width. So does a column
+    /// alone, unless you gave it a width while it was.
+    public var filledShares: [Double] { Self.filled(shown.map(\.share), to: 1, keeping: keptColumn) }
+
+    /// The column you last gave a width, among the shown ones: it keeps that width and the
+    /// others take the room left.
+    private var keptColumn: Int? {
+        let all = shown
+        guard let kept, all.count > 1 || keptAlone == true else { return nil }
+        return all.firstIndex { $0.windows.contains(kept) }
+    }
+
+    private static func filled(_ sizes: [Double], to room: Double, keeping kept: Int?) -> [Double] {
+        let fixed = kept.map { sizes[$0] } ?? 0, growing = sizes.reduce(0, +) - fixed
+        guard growing > 0, fixed + growing < room else { return sizes }
+        return sizes.enumerated().map { $0.offset == kept ? $0.element : $0.element * (room - fixed) / growing }
+    }
+
+    private mutating func keep(_ id: ID) {
+        kept = id
+        keptAlone = shown.count == 1
+    }
+
     public mutating func setShare(_ share: Double) {
         guard let focus, let i = columns.firstIndex(where: { $0.windows.contains(focus) }) else { return }
         columns[i].share = min(1, max(0.1, share))
         columns[i].shareBeforeFull = nil
+        keep(focus)
     }
 
     /// The next ready-made width, going round.
     public mutating func cycleShare(by step: Int = 1) {
         guard let c = focusedColumn else { return }
-        let now = shown[c].share
+        let now = filledShares[c]
         let next: Double
         if step > 0 { next = Self.cycle.first { $0 > now + 0.01 } ?? Self.cycle[0] }
         else { next = Self.cycle.last { $0 < now - 0.01 } ?? Self.cycle[Self.cycle.count - 1] }
@@ -337,10 +368,12 @@ public struct ScrollStrip: Equatable, Codable, Sendable {
     }
 
     public mutating func toggleFull() {
-        guard let focus, let i = columns.firstIndex(where: { $0.windows.contains(focus) }) else { return }
-        if columns[i].share > 0.99 {
-            columns[i].share = columns[i].shareBeforeFull ?? 0.5
+        guard let focus, let c = focusedColumn, let i = columns.firstIndex(where: { $0.windows.contains(focus) }) else { return }
+        if filledShares[c] > 0.99 {
+            columns[i].share = columns[i].shareBeforeFull ?? (columns[i].share > 0.99 ? 0.5 : columns[i].share)
             columns[i].shareBeforeFull = nil
+            // Alone it would fill the display again.
+            if shown.count == 1 { keep(focus) }
         } else {
             columns[i].shareBeforeFull = columns[i].share
             columns[i].share = 1
@@ -353,6 +386,7 @@ public struct ScrollStrip: Equatable, Codable, Sendable {
     public mutating func apply(_ pattern: Pattern, in space: Space) {
         let all = shown
         guard !all.isEmpty else { return }
+        kept = nil
         if pattern != .chain {
             for column in all where column.windows.count == 1 && looseShares[column.windows[0]] == nil {
                 looseShares[column.windows[0]] = column.share
@@ -391,11 +425,21 @@ public struct ScrollStrip: Equatable, Codable, Sendable {
 
     /// Where each shown column starts and ends on the strip, from 0.
     private func spans(in space: Space) -> [(start: CGFloat, end: CGFloat)] {
-        var x: CGFloat = 0
-        return shown.map { column in
+        var widths = shown.map { column in
             let wanted = CGFloat(column.share) * (space.view.width + space.gap) - space.gap
             let needed = column.windows.map { space.minimums[$0]?.width ?? 0 }.max() ?? 0
-            let width = min(space.view.width, max(wanted, needed)).rounded()
+            return min(space.view.width, max(wanted, needed)).rounded()
+        }
+        // Columns leave no wallpaper at the sides (see `filledShares`).
+        let room = space.view.width + space.gap, keptColumn = keptColumn
+        let filled = Self.filled(widths.map { Double($0 + space.gap) }, to: Double(room), keeping: keptColumn)
+        if widths.reduce(0, { $0 + $1 + space.gap }) < room,
+           let last = widths.indices.last(where: { $0 != keptColumn }) {
+            widths = filled.map { CGFloat($0).rounded(.down) - space.gap }
+            widths[last] += room - widths.reduce(0) { $0 + $1 + space.gap }
+        }
+        var x: CGFloat = 0
+        return widths.map { width in
             defer { x += width + space.gap }
             return (x, x + width)
         }
@@ -458,13 +502,15 @@ public struct ScrollStrip: Equatable, Codable, Sendable {
 
     private func limits(in space: Space) -> ClosedRange<CGFloat> {
         let length = length(in: space)
-        // A strip shorter than the display sits in the middle of it.
+        // A column alone, narrower than the display, sits in the middle of it.
         if length <= space.view.width { let middle = ((length - space.view.width) / 2).rounded(); return middle...middle }
         return 0...(length - space.view.width)
     }
 
     /// Scrolls as little as possible so the focused column is fully in view.
     public mutating func reveal(in space: Space) {
+        // Company came: the next time it's alone it fills the display.
+        if keptAlone == true, shown.count > 1 { keptAlone = nil }
         let limits = limits(in: space)
         let spans = spans(in: space)
         if let c = focusedColumn {

@@ -17,7 +17,7 @@ Plano is a window manager that lives in the Mac menu bar. It arranges the window
 - **Save workspaces.** Pick the windows for a project, give it a name, and open it later with <kbd>⌃</kbd><kbd>⌥</kbd><kbd>1</kbd> to <kbd>9</kbd>.
 - **Work with Stage Manager.** Layouts stop before the strip of recent apps, and a workspace brings its windows together on one stage.
 - **Tile automatically.** Turn it on and the grid adapts as windows open and close. Drag a window to swap places, or drag an inner edge to resize its neighbors.
-- **Scroll a strip of windows.** Press <kbd>⌃</kbd><kbd>⌥</kbd><kbd>0</kbd> and windows stand side by side on a strip that can be wider than your display. A new one opens beside the one you're using, and nothing else changes size. Each app comes back at the width you last gave it. Turn it off and every window goes back to where it was.
+- **Scroll a strip of windows.** Press <kbd>⌃</kbd><kbd>⌥</kbd><kbd>0</kbd> and windows stand side by side on a strip that can be wider than your display. A new one opens beside the one you're using, and the strip scrolls instead of squeezing the others. Windows that don't reach the edges grow to fill the display. Each app comes back at the width you last gave it. Turn it off and every window goes back to where it was.
 - **Respect minimum sizes.** Plano learns how small each app allows its window to get and fits the layout around it, so windows don't overlap by surprise.
 - **Undo.** Every quick layout can be undone, and "Show All Windows" brings back whatever Plano moved or hid.
 

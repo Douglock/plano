@@ -1,4 +1,5 @@
 import CoreGraphics
+import Foundation
 import Testing
 @testable import RoomsCore
 
@@ -51,9 +52,91 @@ private func strip(_ ids: [UInt32], share: Double = 0.5) -> ScrollStrip {
     #expect(s.offset == 0)
 }
 
-@Test func aShortStripSitsInTheMiddle() {
-    let frame = strip([1]).frames(in: space)[1]!
-    #expect(abs(frame.midX - space.view.midX) <= 1)
+@Test func aWindowAloneFillsTheDisplay() {
+    var s = strip([1])
+    #expect(s.frames(in: space)[1] == space.view)
+    // Given a width while alone, it keeps it, in the middle.
+    s.setShare(0.5)
+    s.reveal(in: space)
+    var frame = s.frames(in: space)[1]!
+    #expect(abs(frame.midX - space.view.midX) <= 1 && frame.width < space.view.width * 0.51)
+    s.toggleFull()
+    s.reveal(in: space)
+    #expect(s.frames(in: space)[1] == space.view)
+    s.toggleFull()
+    s.reveal(in: space)
+    #expect(s.frames(in: space)[1] == frame)
+    // Once another one came and went, it fills the display again.
+    s.sync(present: [1, 2], existing: [1, 2])
+    s.reveal(in: space)
+    s.setFocus(1)
+    s.setShare(0.3)
+    s.sync(present: [1], existing: [1])
+    s.reveal(in: space)
+    #expect(s.frames(in: space)[1] == space.view)
+    // The full width key leaves it at its own width.
+    s.toggleFull()
+    s.reveal(in: space)
+    frame = s.frames(in: space)[1]!
+    #expect(abs(frame.width - 0.3 * (space.view.width + space.gap) + space.gap) <= 1)
+}
+
+@Test func aStripSavedByAnOlderVersionStillOpens() throws {
+    let old = #"{"columns":[{"windows":[7],"share":0.4,"tabbed":false}],"hidden":[],"looseShares":[],"offset":-40}"#
+    let s = try JSONDecoder().decode(ScrollStrip.self, from: Data(old.utf8))
+    #expect(s.frames(in: space)[7]?.width == space.view.width)
+}
+
+@Test func columnsThatLeaveRoomGrowToFillTheDisplay() {
+    let wide = ScrollStrip.Space(area: CGRect(x: 0, y: 30, width: 3440, height: 1331))
+    var s = ScrollStrip()
+    s.sync(present: [1, 2], shares: [1: 0.31, 2: 0.45])
+    s.reveal(in: wide)
+    var frames = s.frames(in: wide)
+    #expect(frames[1]!.minX == wide.view.minX && frames[2]!.maxX == wide.view.maxX)
+    #expect(frames[2]!.minX - frames[1]!.maxX == wide.gap)
+    #expect(abs(frames[1]!.width / frames[2]!.width - 0.31 / 0.45) < 0.01)
+    // Their own widths come back once there is no room left.
+    s.sync(present: [1, 2, 3], shares: [3: 0.5])
+    #expect(s.shown.map(\.share).sorted() == [0.31, 0.45, 0.5])
+    #expect(abs(s.frames(in: wide)[1]!.width - 0.31 * (wide.view.width + wide.gap) + wide.gap) <= 1)
+    // A window that needs more than its share keeps what it needs, and nothing hangs over.
+    var tight = wide
+    tight.minimums = [1: CGSize(width: 1500, height: 0)]
+    s.sync(present: [1, 2], existing: [1, 2])
+    s.setFocus(1)
+    s.reveal(in: tight)
+    frames = s.frames(in: tight)
+    #expect(frames[1]!.width >= 1500 && frames[1]!.minX == wide.view.minX && frames[2]!.maxX == wide.view.maxX)
+}
+
+@Test func aWidthYouAskForIsTheOneYouGet() {
+    var s = strip([1, 2], share: 1.0 / 3)
+    #expect(s.filledShares == [0.5, 0.5])
+    // The key goes on from the width in view, so each press shows.
+    s.cycleShare()
+    #expect(s.filledShares[0] == 2.0 / 3)
+    s.setShare(0.3)
+    #expect(abs(s.filledShares[0] - 0.3) < 0.0001 && abs(s.filledShares[1] - 0.7) < 0.0001)
+    #expect(abs(s.frames(in: space)[1]!.width - 0.3 * (space.view.width + space.gap) + space.gap) <= 1)
+    // Growing it again takes the room back from the other one, down to its own width.
+    s.setShare(0.6)
+    #expect(abs(s.filledShares[1] - 0.4) < 0.0001)
+    #expect(abs(s.frames(in: space)[2]!.maxX - space.view.maxX) <= 1)
+    s.setShare(0.75)
+    #expect(s.filledShares == [0.75, 1.0 / 3])
+    // Going to the other window changes nothing; giving it a width does.
+    s.setShare(0.3)
+    let before = s.filledShares
+    s.setFocus(2)
+    #expect(s.filledShares == before)
+    s.setShare(0.5)
+    #expect(abs(s.filledShares[0] - 0.5) < 0.0001 && s.filledShares[1] == 0.5)
+    // What a window was lent is not its width: a third one finds both at their own.
+    s = strip([1, 2], share: 0.4)
+    s.setShare(0.25)
+    s.sync(present: [1, 2, 3], shares: [3: 0.5])
+    #expect(s.shown.map(\.share).sorted() == [0.25, 0.4, 0.5])
 }
 
 @Test func closingAWindowClosesTheGapAndFocusesTheNeighbour() {

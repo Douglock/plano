@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.9.5 (2026-12-29)
+
+### Changed
+- **The strip uses the whole display.** Windows that don't reach the edges grow to fill it, and so does a window alone. Give one a width and it keeps it, while the others take the room left. When there is no room for all, each goes back to its own width and the strip scrolls.
+- The width key goes on from the width you see.
+
 ## 0.9.4 (2026-12-28)
 
 ### Added

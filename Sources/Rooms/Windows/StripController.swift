@@ -487,7 +487,11 @@ final class StripController: NSObject {
     /// Whether the focused window is on the strip, for the menu.
     var focusedState: (isFloating: Bool, column: ScrollStrip.Column?)? {
         guard isOn, let window = engine.focusedWindow(), let id = window.windowID else { return nil }
-        let column = owner(of: id).flatMap { strips[$0]?.shown.first { $0.windows.contains(id) } }
+        var column: ScrollStrip.Column?
+        if let strip = owner(of: id).flatMap({ strips[$0] }), let i = strip.shown.firstIndex(where: { $0.windows.contains(id) }) {
+            column = strip.shown[i]
+            column?.share = strip.filledShares[i]
+        }
         return (floating[id] == window.app.processIdentifier, column)
     }
 
