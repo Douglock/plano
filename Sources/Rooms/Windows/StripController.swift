@@ -928,6 +928,15 @@ final class StripController: NSObject {
               (AX.attribute(window.element, "AXFullScreen") as Bool?) != true else { return }
         let old = strip
         let space = space(home)
+        // Another display comes first: macOS shrinks a window dropped on a smaller
+        // display, and that is a move, not a new width.
+        if hasMoved(now, from: start), let target = display(at: point), target.uuid != uuid,
+           Geometry.bestScreen(for: now, among: screens.map(\.frame)).map({ screens[$0].uuid }) == target.uuid {
+            current[id] = now
+            sent[id] = nil
+            transfer(id, to: target)
+            return
+        }
         if hasResized(now, from: start) {
             strip.setFocus(id)
             if abs(now.width - start.width) > 3 {
@@ -936,12 +945,6 @@ final class StripController: NSObject {
                 rememberShare(in: strip, on: home)
             }
         } else if hasMoved(now, from: start) {
-            if let target = display(at: point), target.uuid != uuid {
-                current[id] = now
-                sent[id] = nil
-                transfer(id, to: target)
-                return
-            }
             let target = strip.drop(id, at: point.x, in: space)
             strip.perform(target, with: id)
         } else {
