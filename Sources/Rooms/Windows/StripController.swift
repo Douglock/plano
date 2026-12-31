@@ -350,10 +350,10 @@ final class StripController: NSObject {
         return sides
     }
 
-    private func space(_ display: ScreenInfo) -> ScrollStrip.Space {
+    private func space(_ display: ScreenInfo, adding guest: ID? = nil) -> ScrollStrip.Space {
         let sides = closed(display)
         var minimums: [ID: CGSize] = [:]
-        for id in strips[display.uuid]?.windows ?? [] {
+        for id in (strips[display.uuid]?.windows ?? []) + (guest.map { [$0] } ?? []) {
             let app = engine.minimumSize(for: live[id]?.bundleID ?? ""), own = learned[id] ?? .zero
             minimums[id] = CGSize(width: max(app.width, own.width), height: max(app.height, own.height))
         }
@@ -542,12 +542,19 @@ final class StripController: NSObject {
         return true
     }
 
-    private func transfer(_ id: ID, to target: ScreenInfo) {
+    /// The width a window takes when it moves to another display.
+    private func share(of id: ID, on target: ScreenInfo) -> Double {
+        live[id].flatMap { known($0, on: target) } ?? owner(of: id).flatMap { strips[$0]?.columns.first { $0.windows.contains(id) }?.share } ?? newShare()
+    }
+
+    private func transfer(_ id: ID, to target: ScreenInfo, drop: ScrollStrip.Drop? = nil) {
         guard let from = owner(of: id), from != target.uuid, let source = screens.first(where: { $0.uuid == from }) else { return }
-        let share = live[id].flatMap { known($0, on: target) } ?? strips[from]?.columns.first { $0.windows.contains(id) }?.share ?? newShare()
+        let share = share(of: id, on: target)
+        let space = space(target, adding: id)
         strips[from]?.remove(id)
         change(source) { $0.reveal(in: $1) }
-        strips[target.uuid, default: ScrollStrip()].add(id, share: share)
+        if let drop { strips[target.uuid, default: ScrollStrip()].place(id, drop, share: share, in: space) }
+        else { strips[target.uuid, default: ScrollStrip()].add(id, share: share) }
         change(target) { $0.reveal(in: $1) }
         learned[id] = nil
         present(animated: true)
@@ -831,6 +838,8 @@ final class StripController: NSObject {
 
     private var drag: (id: ID, frame: CGRect)?
     private var previewWork: DispatchWorkItem?
+    /// A place was shown since the button went down.
+    private var hasPreview = false
 
     private func watchMouse() {
         let down = NSEvent.addGlobalMonitorForEvents(matching: .leftMouseDown) { [weak self] event in
@@ -850,6 +859,7 @@ final class StripController: NSObject {
 
     private func pressed(at point: CGPoint?) {
         drag = nil
+        hasPreview = false
         guard let point, link == nil,
               let rows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID) as? [[String: Any]] else { return }
         for row in rows {
@@ -885,19 +895,25 @@ final class StripController: NSObject {
         DispatchQueue.main.asyncAfter(deadline: .now() + .milliseconds(24), execute: work)
     }
 
-    /// Shows the place a dragged window would take.
+    /// Shows the place a dragged window would take, wherever the pointer is.
     private func previewDrop(at point: CGPoint) {
-        guard let drag, let frame = Self.frame(of: drag.id), hasMoved(frame, from: drag.frame), !hasResized(frame, from: drag.frame),
-              let display = display(at: point), let uuid = owner(of: drag.id) else { dragPreview.hide(); return }
-        let space = space(display)
-        var strip = strips[display.uuid] ?? ScrollStrip()
-        if uuid == display.uuid { let place = strip.drop(drag.id, at: point.x, in: space); strip.perform(place, with: drag.id) }
-        else {
-            strip.add(drag.id, share: strips[uuid]?.columns.first { $0.windows.contains(drag.id) }?.share ?? newShare())
-            strip.reveal(in: space)
-        }
-        guard let target = strip.frames(in: space)[drag.id]?.intersection(display.visible), !target.isNull, target.width > 40 else { dragPreview.hide(); return }
+        guard let drag, let landing = landing(of: drag, at: point) else { dragPreview.hide(); return }
+        let space = space(landing.display, adding: drag.id)
+        var strip = strips[landing.display.uuid] ?? ScrollStrip()
+        strip.place(drag.id, landing.drop, share: share(of: drag.id, on: landing.display), in: space)
+        guard let target = strip.frames(in: space)[drag.id]?.intersection(landing.display.visible), !target.isNull, target.width > 40 else { dragPreview.hide(); return }
+        hasPreview = true
         dragPreview.show([TilingDragPreview.Tile(id: drag.id, frame: target, appName: live[drag.id]?.app.localizedName ?? "", dragged: true)])
+    }
+
+    /// Where a dragged window goes if it's let go now; nothing while it's being resized.
+    private func landing(of drag: (id: ID, frame: CGRect), at point: CGPoint) -> (display: ScreenInfo, drop: ScrollStrip.Drop)? {
+        // macOS may resize a window it tiles at an edge or drops on a smaller display:
+        // once a place was shown, this is a move.
+        guard let frame = Self.frame(of: drag.id), hasMoved(frame, from: drag.frame), hasPreview || !hasResized(frame, from: drag.frame),
+              let display = display(at: point) else { return nil }
+        let strip = strips[display.uuid] ?? ScrollStrip()
+        return (display, strip.drop(drag.id, at: point, moved: frame.minX - drag.frame.minX, in: space(display, adding: drag.id)))
     }
 
     private func released(at point: CGPoint?) {
@@ -905,6 +921,7 @@ final class StripController: NSObject {
         previewWork = nil
         dragPreview.hide()
         let start = drag
+        let landing = start.flatMap { start in point.flatMap { self.landing(of: start, at: $0) } }
         drag = nil
         let waiting = focusWaiting
         focusWaiting = false
@@ -914,40 +931,60 @@ final class StripController: NSObject {
             self?.inTurn { [weak self] in
                 // `self.` spelled out: Swift 6.0 and 6.1 ask for it in here.
                 guard let self, self.isOn else { return }
-                if let start, let point { self.drop(start.id, from: start.frame, at: point) }
+                if let start { self.drop(start.id, from: start.frame, landing: landing) }
                 if waiting { self.focusMoved() }
                 self.scheduleSync()
             }
         }
     }
 
-    private func drop(_ id: ID, from start: CGRect, at point: CGPoint) {
+    #if DEBUG
+    /// For development builds: drags a window by its title bar without taking the pointer.
+    /// The place it would take stays on screen for a moment.
+    func testDrag(_ id: ID, to point: CGPoint, resizedTo size: CGSize? = nil) {
+        guard let window = live[id], let frame = Self.frame(of: id) else { return }
+        let hold = CGPoint(x: 100, y: 12)
+        pressed(at: CGPoint(x: frame.minX + hold.x, y: frame.minY + hold.y))
+        func step(_ after: Double, _ to: CGPoint) {
+            DispatchQueue.main.asyncAfter(deadline: .now() + after) { AX.setPosition(window.element, CGPoint(x: to.x - hold.x, y: to.y - hold.y)) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + after + 0.15) { [weak self] in self?.dragged(to: to) }
+        }
+        step(0, CGPoint(x: frame.minX + hold.x, y: frame.minY + hold.y + 30))
+        step(0.25, point)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.1) { [weak self] in
+            Log.file("Strip test drag: from \(frame) to \(Self.frame(of: id) ?? .null)")
+            // What macOS does to a window let go at an edge.
+            if let size { AX.setSize(window.element, size) }
+            self?.released(at: point)
+        }
+    }
+    #endif
+
+    private func drop(_ id: ID, from start: CGRect, landing: (display: ScreenInfo, drop: ScrollStrip.Drop)?) {
         guard let window = live[id], let now = AX.frame(window.element), let uuid = owner(of: id),
               let home = screens.first(where: { $0.uuid == uuid }), var strip = strips[uuid],
               // Going full screen isn't a width.
               (AX.attribute(window.element, "AXFullScreen") as Bool?) != true else { return }
         let old = strip
         let space = space(home)
-        // Another display comes first: macOS shrinks a window dropped on a smaller
-        // display, and that is a move, not a new width.
-        if hasMoved(now, from: start), let target = display(at: point), target.uuid != uuid,
-           Geometry.bestScreen(for: now, among: screens.map(\.frame)).map({ screens[$0].uuid }) == target.uuid {
+        // What was shown comes first: macOS resizes a window dropped on a smaller display
+        // or at an edge, and that is a move, not a new width.
+        if let landing, landing.display.uuid != uuid {
             current[id] = now
             sent[id] = nil
-            transfer(id, to: target)
+            transfer(id, to: landing.display, drop: landing.drop)
             return
         }
-        if hasResized(now, from: start) {
+        if let landing {
+            strip.place(id, landing.drop, in: space)
+        } else if hasResized(now, from: start) {
             strip.setFocus(id)
             if abs(now.width - start.width) > 3 {
                 learned[id] = nil
                 strip.setShare(Double((now.width + space.gap) / (space.view.width + space.gap)))
                 rememberShare(in: strip, on: home)
             }
-        } else if hasMoved(now, from: start) {
-            let target = strip.drop(id, at: point.x, in: space)
-            strip.perform(target, with: id)
-        } else {
+        } else if !hasMoved(now, from: start) {
             return
         }
         strip.reveal(in: space)

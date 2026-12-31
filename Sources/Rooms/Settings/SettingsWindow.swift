@@ -182,7 +182,7 @@ final class SettingsWindow {
             pauseStage,
             note(L("Com os dois ligados, cada janela nova abre num palco separado, e a faixa rola só as janelas do palco atual.", "With both on, every new window opens on a stage of its own, and the strip scrolls only the current stage's windows.")),
             note(L("⌃⌥0 liga e desliga a faixa. Com ⌥, dois dedos no trackpad ou a roda comum do mouse também andam por ela.", "⌃⌥0 turns the strip on and off. With ⌥, two fingers on the trackpad or the main mouse wheel move along it too.")),
-            note(L("Arraste uma janela pelo título para mudá-la de lugar, ou solte sobre o meio de outra para empilhar. Ao desligar, cada janela volta para onde estava.", "Drag a window by its title to move it along, or drop it on the middle of another to stack them. When you turn the strip off, every window goes back to where it was.")),
+            note(L("Arraste uma janela pelo título e solte ao lado, em cima ou embaixo de outra: uma marca mostra onde ela vai ficar. Ao desligar, cada janela volta para onde estava.", "Drag a window by its title and let go beside, above or below another: a mark shows where it will be. When you turn the strip off, every window goes back to where it was.")),
         ])
         let stripKeys = group(L("Atalhos da faixa", "Strip shortcuts"), [
             note(L("Valem só com a faixa ligada. Clique e pressione a nova combinação; Delete deixa o comando sem atalho.", "They work only while the strip is on. Click and press the new combination; Delete leaves the command without one.")),

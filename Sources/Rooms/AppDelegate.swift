@@ -290,6 +290,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case "pill":
             let x = words.dropFirst().compactMap(Double.init)
             if x.count >= 2 { strip.pill.testDrag(from: x[0], to: x[1], drop: x.count == 2) }
+        case "drag":
+            let v = words.dropFirst().compactMap(Double.init)
+            guard v.count >= 3 else { return }
+            strip.testDrag(CGWindowID(v[0]), to: CGPoint(x: v[1], y: v[2]), resizedTo: v.count == 5 ? CGSize(width: v[3], height: v[4]) : nil)
         case "arrange": if let kind = LayoutKind(rawValue: words.last ?? "") { arrangeDesktop(kind) }
         case "page": settings.showPage(Int(words.last ?? "") ?? 0)
         case "state": break

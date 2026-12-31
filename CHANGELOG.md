@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.9.6 (2026-12-30)
+
+### Changed
+- **Drop a window anywhere.** Dragging a window on the strip always shows where it will go: on the left or the right of another, above it or below it, on any display. Two windows let go side by side share the display when their widths don't fit on it together. When one window fills the display, drag it to a side or to the bottom to bring its neighbour in.
+
+### Fixed
+- The mark no longer disappears where the window would have landed past the edge of the display.
+- A window dragged to a smaller display stays there, even when macOS resizes it.
+
 ## 0.9.5 (2026-12-29)
 
 ### Changed

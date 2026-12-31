@@ -583,46 +583,105 @@ public struct ScrollStrip: Equatable, Codable, Sendable {
 
     // MARK: Dropping
 
-    public enum Drop: Equatable, Sendable { case stay, before(ID), after(ID), onto(ID) }
+    public enum Drop: Equatable, Sendable { case stay, before(ID), after(ID), above(ID), below(ID) }
 
-    /// What letting go of a dragged window at `x` does: near the side of a column it
-    /// goes beside it, over the middle it joins it.
-    public func drop(_ id: ID, at x: CGFloat, in space: Space) -> Drop {
-        let all = shown
-        let local = x - space.view.minX + offset
-        let spans = spans(in: space)
-        guard let from = all.firstIndex(where: { $0.windows.contains(id) }), let last = spans.last else { return .stay }
-        if local > last.end { return from == all.count - 1 && all[from].windows.count == 1 ? .stay : .after(all[all.count - 1].windows[0]) }
-        guard let i = spans.firstIndex(where: { local <= $0.end + space.gap / 2 }) else { return .stay }
-        let part = (local - spans[i].start) / max(1, spans[i].end - spans[i].start)
-        if i == from {
-            guard all[i].windows.count > 1 else { return .stay }
-            let other = all[i].windows.first { $0 != id }!
-            return part < 0.15 ? .before(other) : part > 0.85 ? .after(other) : .stay
+    /// What letting go of a dragged window at `point` does. Near the side of a column it
+    /// goes beside it, elsewhere over it above or below the window there. A window that
+    /// takes most of the display has nothing beside it to aim at, so the sides and the
+    /// bottom of its own place bring its neighbour in. The window may come from another
+    /// display.
+    /// - Parameter moved: how far the window was dragged sideways. Picking up a wide
+    ///   window by the end of its title bar isn't yet asking for that side.
+    public func drop(_ id: ID, at point: CGPoint, moved: CGFloat = 0, in space: Space) -> Drop {
+        let all = shown, spans = spans(in: space)
+        // The very edge of the display belongs to the column there, not to one out of view.
+        let local = min(space.view.maxX, max(space.view.minX, point.x)) - space.view.minX + offset
+        guard !all.isEmpty else { return .stay }
+        let from = all.firstIndex { $0.windows.contains(id) }
+        let i = spans.firstIndex { local <= $0.end + space.gap / 2 } ?? spans.count - 1
+        let width = spans[i].end - spans[i].start
+        let part = (local - spans[i].start) / max(1, width)
+        if i == from, all[i].windows.count == 1 {
+            guard all.count > 1, width > space.view.width * 0.6 else { return .stay }
+            let previous = i > 0 ? all[i - 1].windows[0] : nil, next = i + 1 < all.count ? all[i + 1].windows[0] : nil
+            if part < 0.3, moved < -30 { return .before(next ?? previous!) }
+            if part > 0.7, moved > 30 { return .after(previous ?? next!) }
+            if point.y > space.view.minY + space.view.height * 0.7 { return .below(previous ?? next!) }
+            return .stay
         }
-        let target = all[i].windows[0]
-        if part < 0.3 { return i == from + 1 && all[from].windows.count == 1 ? .stay : .before(target) }
-        if part > 0.7 { return i == from - 1 && all[from].windows.count == 1 ? .stay : .after(target) }
-        return .onto(target)
+        // Beside a neighbour on the side where the window already is changes nothing, so
+        // that side is narrower.
+        let left = i == from ? 0.2 : from == i - 1 ? 0.15 : 0.3, right = i == from ? 0.2 : from == i + 1 ? 0.15 : 0.3
+        let other = all[i].windows.first { $0 != id }!
+        if part < left { return .before(other) }
+        if part > 1 - right { return .after(other) }
+        if all[i].tabbed, all[i].windows.count > 1 { return i == from ? .stay : .below(all[i].windows.last!) }
+        let frames = frames(in: space)
+        let under = all[i].windows.last { (frames[$0]?.minY ?? 0) <= point.y } ?? all[i].windows[0]
+        guard under != id, let frame = frames[under] else { return .stay }
+        return point.y < frame.midY ? .above(under) : .below(under)
     }
 
-    public mutating func perform(_ drop: Drop, with id: ID) {
-        guard let from = columns.firstIndex(where: { $0.windows.contains(id) }) else { return }
-        let share = columns[from].share
+    /// Puts a window where it was let go and scrolls there. Two windows side by side
+    /// share the display when their widths don't fit on it together.
+    /// - Parameter share: the width for a window that isn't on this strip yet.
+    public mutating func place(_ id: ID, _ drop: Drop, share: Double = 0.5, in space: Space) {
+        let from = columns.firstIndex { $0.windows.contains(id) }
+        let target: ID
         switch drop {
-        case .stay: return
-        case .onto(let target): stack(id, onto: target)
-        case .before(let target), .after(let target):
-            guard target != id else { return }
+        case .stay: target = id
+        case .before(let other), .after(let other), .above(let other), .below(let other): target = other
+        }
+        guard target != id, contains(target) else {
+            if from == nil { add(id, share: share) }
+            reveal(in: space)
+            return
+        }
+        let own = from.map { columns[$0].share } ?? share
+        if let from {
             columns[from].windows.removeAll { $0 == id }
             if columns[from].windows.count < 2 { columns[from].tabbed = false }
             columns.removeAll { $0.windows.isEmpty }
-            guard let to = columns.firstIndex(where: { $0.windows.contains(target) }) else { return }
-            var after = false
-            if case .after = drop { after = true }
-            columns.insert(Column([id], share: share), at: after ? to + 1 : to)
-            setFocus(id)
         }
+        guard let to = columns.firstIndex(where: { $0.windows.contains(target) }),
+              let row = columns[to].windows.firstIndex(of: target) else { return }
+        switch drop {
+        case .above: columns[to].windows.insert(id, at: row)
+        case .below: columns[to].windows.insert(id, at: row + 1)
+        case .before: columns.insert(Column([id], share: own), at: to)
+        default: columns.insert(Column([id], share: own), at: to + 1)
+        }
+        setFocus(id)
+        if case .before = drop { pair(id, target, in: space) }
+        if case .after = drop { pair(id, target, in: space) }
+        reveal(in: space)
+    }
+
+    /// Makes room on the display for both columns, and scrolls to them.
+    private mutating func pair(_ id: ID, _ other: ID, in space: Space) {
+        guard let a = columns.firstIndex(where: { $0.windows.contains(id) }),
+              let b = columns.firstIndex(where: { $0.windows.contains(other) }) else { return }
+        func least(_ column: Column) -> Double {
+            let width = column.windows.map { space.minimums[$0]?.width ?? 0 }.max() ?? 0
+            return width > 0 ? Double((width + space.gap) / (space.view.width + space.gap)) : 0.1
+        }
+        let leastA = least(columns[a]), leastB = least(columns[b])
+        if columns[a].share + columns[b].share > 1.005, leastA + leastB <= 1 {
+            // A narrow one keeps its width and the other takes the rest; two wide ones
+            // get half each.
+            let wanted = columns[b].share <= 0.5 ? 1 - columns[b].share : min(0.5, columns[a].share)
+            let share = min(1 - leastB, max(leastA, wanted))
+            columns[a].share = share
+            columns[b].share = 1 - share
+            columns[a].shareBeforeFull = nil
+            columns[b].shareBeforeFull = nil
+            kept = nil
+        }
+        let all = shown, spans = spans(in: space)
+        let both = all.indices.filter { all[$0].windows.contains(id) || all[$0].windows.contains(other) }.map { spans[$0] }
+        guard let start = both.first?.start, let end = both.last?.end, end - start <= space.view.width + 1 else { return }
+        if end > offset + space.view.width { offset = end - space.view.width }
+        if start < offset { offset = start }
     }
 
     // MARK: Off screen

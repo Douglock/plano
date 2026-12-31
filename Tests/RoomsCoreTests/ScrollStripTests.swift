@@ -295,15 +295,91 @@ private func strip(_ ids: [UInt32], share: Double = 0.5) -> ScrollStrip {
 @Test func draggingAWindowReordersOrStacks() {
     var s = strip([1, 2, 3], share: 1.0 / 3)
     let two = s.frames(in: space)[2]!, three = s.frames(in: space)[3]!
-    #expect(s.drop(1, at: two.minX + 10, in: space) == .stay)
-    #expect(s.drop(1, at: two.midX, in: space) == .onto(2))
-    #expect(s.drop(1, at: three.maxX - 10, in: space) == .after(3))
-    s.perform(.after(3), with: 1)
+    let high = space.view.minY + 40, low = space.view.maxY - 40
+    #expect(s.drop(1, at: CGPoint(x: two.minX + 10, y: high), in: space) == .before(2))
+    #expect(s.drop(1, at: CGPoint(x: two.midX, y: high), in: space) == .above(2))
+    #expect(s.drop(1, at: CGPoint(x: two.midX, y: low), in: space) == .below(2))
+    #expect(s.drop(1, at: CGPoint(x: three.maxX - 10, y: high), in: space) == .after(3))
+    let shape = s.shape
+    s.place(1, .before(2), in: space)
+    #expect(s.shape == shape)
+    s.place(1, .after(3), in: space)
     #expect(s.windows == [2, 3, 1])
-    s.perform(.onto(2), with: 1)
+    s.place(1, .below(2), in: space)
     #expect(s.shown.map(\.windows) == [[2, 1], [3]])
-    s.perform(.before(2), with: 1)
-    #expect(s.shown.map(\.windows) == [[1], [2], [3]])
+    s.place(1, .above(2), in: space)
+    #expect(s.shown.map(\.windows) == [[1, 2], [3]])
+    s.place(1, .after(2), in: space)
+    #expect(s.shown.map(\.windows) == [[2], [1], [3]])
+}
+
+/// Wherever a dragged window is let go, its place is on the display, on the side of its
+/// neighbour that the pointer is on.
+@Test func everyPointOfTheDisplayHasAPlace() {
+    for shares in [[1, 1], [0.5, 1], [1, 0.5], [0.93, 1, 1], [0.5, 0.5, 0.5], [1.0 / 3, 1.0 / 3, 1.0 / 3], [0.25, 0.75, 1]] as [[Double]] {
+        for focus in shares.indices {
+            for guest in [false, true] {
+                var s = ScrollStrip()
+                let ids = shares.indices.map { UInt32($0 + 1) }
+                s.sync(present: ids, shares: Dictionary(uniqueKeysWithValues: zip(ids, shares)))
+                s.setFocus(ids[focus])
+                s.reveal(in: space)
+                for id in guest ? [9] : s.columnsInView(in: space).map({ s.shown[$0].windows[0] }) {
+                    for x in [area.minX, area.maxX - 1] + stride(from: space.view.minX, through: space.view.maxX, by: 40) {
+                        for y in stride(from: space.view.minY, through: space.view.maxY, by: 60) {
+                            for moved in [-200, 0, 200] as [CGFloat] {
+                                var after = s
+                                let drop = s.drop(id, at: CGPoint(x: x, y: y), moved: moved, in: space)
+                                after.place(id, drop, share: 1, in: space)
+                                let frames = after.frames(in: space)
+                                let frame = frames[id]!
+                                #expect(frame.minX >= space.view.minX - 1 && frame.maxX <= space.view.maxX + 1 && frame.width > 200)
+                                #expect(Set(after.windows) == Set(ids + [id]))
+                                switch drop {
+                                case .before(let other): #expect(frame.maxX < frames[other]!.minX && frames[other]!.maxX <= space.view.maxX + 1)
+                                case .after(let other): #expect(frame.minX > frames[other]!.maxX && frames[other]!.minX >= space.view.minX - 1)
+                                case .above(let other): #expect(frame.maxY < frames[other]!.minY)
+                                case .below(let other): #expect(frame.minY > frames[other]!.maxY)
+                                case .stay: #expect(!guest)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Test func twoWideWindowsLetGoSideBySideShareTheDisplay() {
+    var s = strip([1, 2], share: 1)
+    // Window 1 fills the display; the sides and the bottom of its own place bring 2 in.
+    let mid = space.view.midY
+    #expect(s.drop(1, at: CGPoint(x: space.view.minX + 60, y: mid), moved: 0, in: space) == .stay)
+    #expect(s.drop(1, at: CGPoint(x: space.view.minX + 60, y: mid), moved: -300, in: space) == .before(2))
+    #expect(s.drop(1, at: CGPoint(x: space.view.maxX - 60, y: mid), moved: 300, in: space) == .after(2))
+    #expect(s.drop(1, at: CGPoint(x: area.maxX - 1, y: mid), moved: 300, in: space) == .after(2))
+    #expect(s.drop(1, at: CGPoint(x: space.view.midX, y: space.view.maxY - 60), in: space) == .below(2))
+    var second = s
+    second.setFocus(2)
+    second.reveal(in: space)
+    #expect(second.drop(2, at: CGPoint(x: area.minX, y: mid), moved: -300, in: space) == .before(1))
+    s.place(1, .after(2), in: space)
+    let frames = s.frames(in: space)
+    #expect(s.windows == [2, 1])
+    #expect(abs(frames[2]!.minX - space.view.minX) <= 1 && abs(frames[1]!.maxX - space.view.maxX) <= 2)
+    #expect(abs(frames[1]!.width - frames[2]!.width) <= 2)
+    // A narrow one keeps its width.
+    var narrow = ScrollStrip()
+    narrow.sync(present: [1, 2], shares: [1: 0.25, 2: 1])
+    narrow.place(1, .after(2), in: space)
+    #expect(narrow.shown.map(\.share) == [0.75, 0.25])
+    // Windows that need more than the display together keep their widths and scroll.
+    var needy = space
+    needy.minimums = [1: CGSize(width: 900, height: 200), 2: CGSize(width: 900, height: 200)]
+    var big = strip([1, 2], share: 1)
+    big.place(1, .after(2), in: needy)
+    #expect(big.shown.map(\.share) == [1, 1])
 }
 
 @Test func windowsPastTheEdgeStayOnTheirOwnDisplay() {
