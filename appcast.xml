@@ -3,22 +3,18 @@
     <channel>
         <title>Plano</title>
         <item>
-            <title>0.9.6</title>
-            <pubDate>Wed, 30 Dec 2026 16:41:03 -0300</pubDate>
+            <title>0.9.7</title>
+            <pubDate>Thu, 31 Dec 2026 07:29:12 -0300</pubDate>
             <link>https://plano.theds.com.br</link>
-            <sparkle:version>43</sparkle:version>
-            <sparkle:shortVersionString>0.9.6</sparkle:shortVersionString>
+            <sparkle:version>44</sparkle:version>
+            <sparkle:shortVersionString>0.9.7</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
             <description sparkle:format="markdown"><![CDATA[
-### Changed
-- **Drop a window anywhere.** Dragging a window on the strip always shows where it will go: on the left or the right of another, above it or below it, on any display. Two windows let go side by side share the display when their widths don't fit on it together. When one window fills the display, drag it to a side or to the bottom to bring its neighbour in.
-
 ### Fixed
-- The mark no longer disappears where the window would have landed past the edge of the display.
-- A window dragged to a smaller display stays there, even when macOS resizes it.
+- **Scrolling never waits for Plano.** With the strip on, an app that was slow to answer could hold up scrolling in every app for a moment, and macOS would then pause the strip's gestures. Plano now reads them separately from its work on the windows, and the strip catches up with your fingers.
 
 ]]></description>
-            <enclosure url="https://github.com/Douglock/plano/releases/download/v0.9.6/Plano-0.9.6.zip" length="3134226" type="application/octet-stream" sparkle:edSignature="GCH8pR7qQ/UDCLniygUX/nbtjTlM/eq5l+LILJFSvDD9f4ZlaymBbPpOJizLzqbyYR7cKDh/9YEnmM5IbfMtDQ=="/>
+            <enclosure url="https://github.com/Douglock/plano/releases/download/v0.9.7/Plano-0.9.7.zip" length="3141380" type="application/octet-stream" sparkle:edSignature="szx5f01sIVbozC+wjtzUTm52iwV5zKdEgYj/xwP/bfrKkvhxKj0+1nETtFOWMvJ4bt1g3vAER5gw1+ZQdRi2Bw=="/>
         </item>
     </channel>
 </rss>
