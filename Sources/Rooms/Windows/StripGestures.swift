@@ -1,13 +1,16 @@
 import AppKit
 import RoomsCore
+import os
 
 /// Turns trackpad and wheel movement into strip scrolling: a mouse's side wheel or a
 /// three- or four-finger swipe with no key held, and ⌥ with two fingers or any wheel.
 /// Over a strip, macOS's own swipe with the same number of fingers is held back.
+///
+/// macOS waits for an answer to every one of these events before any app sees it, so
+/// they are read on a thread of their own. Plano's main thread can be held up by an app
+/// that is slow to answer, and all scrolling on the Mac would wait with it.
 @MainActor
 final class StripGestures {
-    /// Whether there's a strip to move under this point (Accessibility coordinates).
-    var canScroll: (CGPoint) -> Bool = { _ in false }
     var onBegin: (CGPoint) -> Void = { _ in }
     /// Points moved since the last call, positive to the right.
     var onMove: (CGFloat) -> Void = { _ in }
@@ -15,59 +18,146 @@ final class StripGestures {
     var onEnd: (CGFloat, CGFloat) -> Void = { _, _ in }
     var onStep: (CGPoint, Int) -> Void = { _, _ in }
 
-    private var taps: [(port: CFMachPort, source: CFRunLoopSource)] = []
-    private var fingers = 0
-    private var sideWheel = false
+    /// Displays with a strip to move, in Accessibility coordinates.
+    var areas: [CGRect] = [] {
+        didSet { if areas != oldValue { reader?.areas = areas } }
+    }
+
+    private var reader: GestureReader?
+    /// A movement began and hasn't ended.
+    private var isMoving = false
 
     func start(fingers: Int, sideWheel: Bool) {
+        let cut = isMoving
         stop()
-        self.fingers = fingers
-        self.sideWheel = sideWheel
-        // One tap for all, so touches are counted before the swipe they turn into.
-        var mask: CGEventMask = 1 << CGEventType.scrollWheel.rawValue
-        if fingers >= 3 { mask |= 1 << Self.gesture | 1 << Self.dockSwipe }
-        add(mask: mask, options: .defaultTap)
+        // The rest of a swipe under way will never come: land it here.
+        if cut { onEnd(0, 0) }
+        let reader = GestureReader(fingers: fingers, sideWheel: sideWheel, areas: areas)
+        reader.onMovement = { [weak self, weak reader] in
+            guard let self, let reader, self.reader === reader else { return }
+            for movement in reader.takeMovements() { report(movement) }
+        }
+        guard reader.start() else { return }
+        self.reader = reader
     }
 
     func stop() {
-        for tap in taps {
-            CGEvent.tapEnable(tap: tap.port, enable: false)
-            CFRunLoopRemoveSource(CFRunLoopGetMain(), tap.source, .commonModes)
-            CFMachPortInvalidate(tap.port)
+        reader?.stop()
+        reader = nil
+        isMoving = false
+    }
+
+    private func report(_ movement: GestureQueue.Movement) {
+        switch movement {
+        case .began(let point): isMoving = true; onBegin(point)
+        case .moved(let delta): onMove(delta)
+        case .ended(let velocity, let lean): isMoving = false; onEnd(velocity, lean)
+        case .stepped(let point, let step): onStep(point, step)
         }
-        taps = []
-        scroll = .idle
-        touch = nil
-        touching = 0
-        holdsDockSwipe = false
-        wheelTimer?.invalidate()
-        wheelTimer = nil
-        ride = nil
-        driverSwipe = false
+    }
+
+    /// Whether macOS turns three fingers into a drag or a page swipe, which can't be
+    /// held back.
+    static func systemUses(fingers: Int) -> Bool {
+        guard fingers == 3 else { return false }
+        return ["com.apple.AppleMultitouchTrackpad", "com.apple.driver.AppleBluetoothMultitouch.trackpad"].contains { domain in
+            CFPreferencesCopyAppValue("TrackpadThreeFingerDrag" as CFString, domain as CFString) as? Bool == true
+                || CFPreferencesCopyAppValue("TrackpadThreeFingerHorizSwipeGesture" as CFString, domain as CFString) as? Int == 1
+        }
+    }
+}
+
+/// Reads the events on its own thread and decides which ones to keep from the system.
+/// Everything is touched only on that thread, except what `shared` guards.
+private final class GestureReader: @unchecked Sendable {
+    private struct Shared {
+        var areas: [CGRect]
+        var queue = GestureQueue()
+        var loop: CFRunLoop?
+        var isStopped = false
+    }
+
+    private let shared: OSAllocatedUnfairLock<Shared>
+    private let fingers: Int
+    private let sideWheel: Bool
+    private var port: CFMachPort?
+    private var source: CFRunLoopSource?
+    /// Called on the main thread when there are movements to take. Set before `start`.
+    var onMovement: @MainActor () -> Void = {}
+
+    init(fingers: Int, sideWheel: Bool, areas: [CGRect]) {
+        self.fingers = fingers
+        self.sideWheel = sideWheel
+        shared = OSAllocatedUnfairLock(uncheckedState: Shared(areas: areas))
+    }
+
+    var areas: [CGRect] {
+        get { shared.withLock { $0.areas } }
+        set { shared.withLock { $0.areas = newValue } }
+    }
+
+    func takeMovements() -> [GestureQueue.Movement] { shared.withLock { $0.queue.take() } }
+
+    private func send(_ movement: GestureQueue.Movement) {
+        guard shared.withLock({ $0.queue.add(movement) }) else { return }
+        DispatchQueue.main.async { [self] in MainActor.assumeIsolated { onMovement() } }
+    }
+
+    private func area(at point: CGPoint) -> CGRect? { areas.first { $0.contains(point) } }
+    private func canScroll(_ point: CGPoint) -> Bool { area(at: point) != nil }
+
+    /// False when macOS refuses to hand over the events.
+    func start() -> Bool {
+        // One tap for all, so touches are counted before the swipe they turn into.
+        var mask: CGEventMask = 1 << CGEventType.scrollWheel.rawValue
+        if fingers >= 3 { mask |= 1 << Self.gesture | 1 << Self.dockSwipe }
+        let me = Unmanaged.passUnretained(self).toOpaque()
+        guard let port = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap, eventsOfInterest: mask, callback: { _, type, event, me in
+            guard let me else { return Unmanaged.passUnretained(event) }
+            // Nothing else empties the pool on a thread of our own.
+            let swallow = autoreleasepool { Unmanaged<GestureReader>.fromOpaque(me).takeUnretainedValue().received(type, event) }
+            return swallow ? nil : Unmanaged.passUnretained(event)
+        }, userInfo: me), let source = CFMachPortCreateRunLoopSource(nil, port, 0) else {
+            Log.file("Strip gestures: macOS refused the event tap")
+            return false
+        }
+        self.port = port
+        self.source = source
+        // The thread keeps this object alive until its loop ends.
+        let thread = Thread { [self] in
+            let loop = CFRunLoopGetCurrent()!
+            CFRunLoopAddSource(loop, self.source, .commonModes)
+            let isStopped = shared.withLockUnchecked { state in
+                state.loop = loop
+                return state.isStopped
+            }
+            if !isStopped { CFRunLoopRun() }
+            wheelTimer?.invalidate()
+            wheelTimer = nil
+            if let port = self.port { CFMachPortInvalidate(port) }   // takes the source with it
+        }
+        thread.name = "Plano gestures"
+        thread.qualityOfService = .userInteractive
+        thread.start()
+        return true
+    }
+
+    func stop() {
+        // Off at once: from here on the system no longer waits for this thread.
+        if let port { CGEvent.tapEnable(tap: port, enable: false) }
+        let loop = shared.withLockUnchecked { state in
+            state.isStopped = true
+            return state.loop
+        }
+        guard let loop else { return }
+        CFRunLoopPerformBlock(loop, CFRunLoopMode.commonModes.rawValue) { CFRunLoopStop(CFRunLoopGetCurrent()) }
+        CFRunLoopWakeUp(loop)
     }
 
     /// NSEvent.EventType.gesture: carries the touches.
     private static let gesture: UInt32 = 29
     /// What the Dock reads to change spaces and open Mission Control. Undocumented.
     private static let dockSwipe: UInt32 = 30
-
-    private func add(mask: CGEventMask, options: CGEventTapOptions) {
-        let me = Unmanaged.passUnretained(self).toOpaque()
-        guard let port = CGEvent.tapCreate(tap: .cgSessionEventTap, place: .headInsertEventTap, options: options, eventsOfInterest: mask, callback: { _, type, event, me in
-            guard let me else { return Unmanaged.passUnretained(event) }
-            // The tap's source is on the main run loop.
-            let swallow = MainActor.assumeIsolated {
-                Unmanaged<StripGestures>.fromOpaque(me).takeUnretainedValue().received(type, event)
-            }
-            return swallow ? nil : Unmanaged.passUnretained(event)
-        }, userInfo: me), let source = CFMachPortCreateRunLoopSource(nil, port, 0) else {
-            Log.file("Strip gestures: macOS refused the event tap")
-            return
-        }
-        CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes)
-        CGEvent.tapEnable(tap: port, enable: true)
-        taps.append((port, source))
-    }
 
     private func received(_ type: CGEventType, _ event: CGEvent) -> Bool {
         if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
@@ -79,8 +169,8 @@ final class StripGestures {
             touch = nil
             holdsDockSwipe = false
             driverSwipe = false
-            if moving { onEnd(0, 0) }
-            for tap in taps { CGEvent.tapEnable(tap: tap.port, enable: true) }
+            if moving { send(.ended(0, lean: 0)) }
+            if let port, !shared.withLock({ $0.isStopped }) { CGEvent.tapEnable(tap: port, enable: true) }
             return false
         }
         if type == .scrollWheel { return scrolled(event) }
@@ -138,7 +228,7 @@ final class StripGestures {
             // With ⌥, one column per notch, whichever way it turns.
             guard option, canScroll(event.location) else { return false }
             let delta = x != 0 ? x : y
-            if delta != 0 { onStep(event.location, delta > 0 ? -1 : 1) }
+            if delta != 0 { send(.stepped(event.location, delta > 0 ? -1 : 1)) }
             return true
         }
         if !wheel.momentumPhase.isEmpty {
@@ -162,17 +252,17 @@ final class StripGestures {
             // Up and down with ⌥ belongs to the app (many zoom with it).
             guard abs(total.0) > abs(total.1) else { scroll = .other; return false }
             scroll = .moving
-            onBegin(event.location)
+            send(.began(event.location))
             sample(total.0)
-            onMove(total.0)
+            send(.moved(total.0))
             return true
         case .moving:
             if wheel.phase.contains(.ended) || wheel.phase.contains(.cancelled) {
                 scroll = .coasting
-                onEnd(velocity, 0)
+                send(.ended(velocity, lean: 0))
             } else if x != 0 {
                 sample(x)
-                onMove(x)
+                send(.moved(x))
             }
             return true
         case .idle, .coasting, .other:
@@ -191,11 +281,11 @@ final class StripGestures {
         let now = ProcessInfo.processInfo.systemUptime
         if ride == nil {
             ride = WheelRide(at: now)
-            onBegin(point)
+            send(.began(point))
             let timer = Timer(timeInterval: 1.0 / 120, repeats: true) { [weak self] _ in
-                MainActor.assumeIsolated { self?.wheelFrame() }
+                self?.wheelFrame()
             }
-            RunLoop.main.add(timer, forMode: .common)
+            RunLoop.current.add(timer, forMode: .common)
             wheelTimer = timer
         }
         ride?.turn(points, at: now)
@@ -203,13 +293,13 @@ final class StripGestures {
 
     private func wheelFrame() {
         guard let (move, finished) = ride?.frame(at: ProcessInfo.processInfo.systemUptime) else { return }
-        if move != 0 { onMove(move) }
+        if move != 0 { send(.moved(move)) }
         guard finished else { return }
         let lean = ride?.direction ?? 0
         wheelTimer?.invalidate()
         wheelTimer = nil
         ride = nil
-        onEnd(0, lean)
+        send(.ended(0, lean: lean))
     }
 
     // MARK: Bare fingers
@@ -237,7 +327,7 @@ final class StripGestures {
         touching = down.count
         guard down.count == fingers else {
             if touch?.moving == true {
-                onEnd(velocity, 0)
+                send(.ended(velocity, lean: 0))
             }
             touch = nil
             return
@@ -256,23 +346,13 @@ final class StripGestures {
         // Resting fingers tremble: nothing moves until they clearly go sideways.
         if !now.moving, abs(now.travelled.x) > 0.025, abs(now.travelled.x) > abs(now.travelled.y) * 1.5, canScroll(now.at) {
             now.moving = true
-            onBegin(now.at)
+            send(.began(now.at))
         }
         touch = now
         guard now.moving, delta.x != 0 else { return }
         // A full trackpad width moves the strip by about one and a half displays.
-        let width = NSScreen.screens.first { NSMouseInRect(NSEvent.mouseLocation, $0.frame, false) }?.frame.width ?? 1500
+        let width = area(at: now.at)?.width ?? 1500
         sample(delta.x * width * 1.5)
-        onMove(delta.x * width * 1.5)
-    }
-
-    /// Whether macOS turns three fingers into a drag or a page swipe, which can't be
-    /// held back.
-    static func systemUses(fingers: Int) -> Bool {
-        guard fingers == 3 else { return false }
-        return ["com.apple.AppleMultitouchTrackpad", "com.apple.driver.AppleBluetoothMultitouch.trackpad"].contains { domain in
-            CFPreferencesCopyAppValue("TrackpadThreeFingerDrag" as CFString, domain as CFString) as? Bool == true
-                || CFPreferencesCopyAppValue("TrackpadThreeFingerHorizSwipeGesture" as CFString, domain as CFString) as? Int == 1
-        }
+        send(.moved(delta.x * width * 1.5))
     }
 }

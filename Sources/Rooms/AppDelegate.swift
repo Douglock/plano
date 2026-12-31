@@ -106,6 +106,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private func setUpStrip() {
         strip.inTurn = { [weak self] work in self?.inTurn(work) }
         strip.isPaused = { [weak self] in self?.palette.isVisible ?? true }
+        palette.onVisibilityChange = { [weak self] in self?.strip.updateGestureAreas() }
         strip.newShare = { [weak self] in self?.newColumnShare ?? 0.5 }
         strip.knownShare = { [weak self] bundleID, display, full in
             guard let self, remembersWidths else { return nil }
@@ -296,6 +297,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             strip.testDrag(CGWindowID(v[0]), to: CGPoint(x: v[1], y: v[2]), resizedTo: v.count == 5 ? CGSize(width: v[3], height: v[4]) : nil)
         case "arrange": if let kind = LayoutKind(rawValue: words.last ?? "") { arrangeDesktop(kind) }
         case "page": settings.showPage(Int(words.last ?? "") ?? 0)
+        case "freeze": Thread.sleep(forTimeInterval: words.last.flatMap(Double.init) ?? 1)   // an app that won't answer
         case "state": break
         default: if let command = StripCommand(id: word) { Log.file("Strip test \(word): \(strip.perform(command))") }
         }

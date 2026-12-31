@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.7 (2026-12-31)
+
+### Fixed
+- **Scrolling never waits for Plano.** With the strip on, an app that was slow to answer could hold up scrolling in every app for a moment, and macOS would then pause the strip's gestures. Plano now reads them separately from its work on the windows, and the strip catches up with your fingers.
+
 ## 0.9.6 (2026-12-30)
 
 ### Changed

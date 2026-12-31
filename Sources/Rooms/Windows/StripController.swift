@@ -36,7 +36,7 @@ final class StripController: NSObject {
     private let onlyBundle: String? = nil
     #endif
 
-    private(set) var isOn = false
+    private(set) var isOn = false { didSet { updateGestureAreas() } }
     private let engine: WindowEngine
     private let mover = WindowMover()
     private let observer = TilingWindowObserver()
@@ -45,9 +45,9 @@ final class StripController: NSObject {
     let pill = StripPill()
     private let dragPreview = TilingDragPreview()
 
-    private var strips: [String: ScrollStrip] = [:]
+    private var strips: [String: ScrollStrip] = [:] { didSet { updateGestureAreas() } }
     private var homes = RestLedger()
-    private var screens: [ScreenInfo] = []
+    private var screens: [ScreenInfo] = [] { didSet { updateGestureAreas() } }
     private var live: [ID: LiveWindow] = [:]
     /// Sizes apps turned out to insist on.
     private var learned: [ID: CGSize] = [:]
@@ -87,7 +87,6 @@ final class StripController: NSObject {
         observer.onChange = { [weak self] in self?.scheduleSync() }
         observer.onFocus = { [weak self] in self?.focusMoved() }
         watchMouse()
-        gestures.canScroll = { [weak self] in self?.canScroll(at: $0) ?? false }
         gestures.onBegin = { [weak self] in self?.swipeBegan(at: $0) }
         gestures.onMove = { [weak self] in self?.swiped($0) }
         gestures.onEnd = { [weak self] in self?.swipeEnded($0, lean: $1) }
@@ -779,13 +778,14 @@ final class StripController: NSObject {
 
     private func display(at point: CGPoint) -> ScreenInfo? { screens.first { $0.frame.contains(point) } }
 
-    private func canScroll(at point: CGPoint) -> Bool {
-        guard isOn, !isPaused(), let display = display(at: point) else { return false }
-        return strips[display.uuid]?.isEmpty == false
+    /// Tells the gestures where there is a strip to move. They can't ask: they decide on
+    /// their own thread, without waiting for this one.
+    func updateGestureAreas() {
+        gestures.areas = isOn && !isPaused() ? screens.filter { strips[$0.uuid]?.isEmpty == false }.map(\.frame) : []
     }
 
     private func swipeBegan(at point: CGPoint) {
-        guard let display = display(at: point), let strip = strips[display.uuid], !strip.isEmpty else { return }
+        guard isOn, !isPaused(), let display = display(at: point), let strip = strips[display.uuid], !strip.isEmpty else { return }
         // Take over a strip that is still gliding from where it is.
         let space = space(display)
         if link != nil, let id = strip.windows.first, let now = current[id], let rest = strip.frames(in: space)[id] {
@@ -824,7 +824,7 @@ final class StripController: NSObject {
     /// ⌥ and a mouse wheel: one column per notch.
     private func wheel(_ step: Int, at point: CGPoint) {
         let now = ProcessInfo.processInfo.systemUptime
-        guard now - lastStep > 0.12, let display = display(at: point), var strip = strips[display.uuid] else { return }
+        guard isOn, !isPaused(), now - lastStep > 0.12, let display = display(at: point), var strip = strips[display.uuid] else { return }
         lastStep = now
         guard strip.focusColumn(by: step) else { return }
         strip.reveal(in: space(display))

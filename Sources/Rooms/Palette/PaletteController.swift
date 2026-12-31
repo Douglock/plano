@@ -64,6 +64,10 @@ final class PaletteController: NSObject, NSTextFieldDelegate, NSWindowDelegate {
     }
 
     var isVisible: Bool { panel.isVisible }
+    var onVisibilityChange: (() -> Void)? {
+        get { panel.onVisibilityChange }
+        set { panel.onVisibilityChange = newValue }
+    }
     /// Where the panel is on screen (Cocoa coordinates), so previews can avoid it.
     var frame: CGRect? { panel.isVisible ? panel.frame : nil }
 

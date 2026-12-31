@@ -36,6 +36,19 @@ final class PalettePanel: NSPanel {
     /// ⌘Z: bring back the room just deleted.
     var onCommandZ: (() -> Void)?
 
+    /// The panel came up or went away.
+    var onVisibilityChange: (() -> Void)?
+
+    override func makeKeyAndOrderFront(_ sender: Any?) {
+        super.makeKeyAndOrderFront(sender)
+        onVisibilityChange?()
+    }
+
+    override func orderOut(_ sender: Any?) {
+        super.orderOut(sender)
+        onVisibilityChange?()
+    }
+
     override var canBecomeKey: Bool { true }
 
     override func sendEvent(_ event: NSEvent) {
