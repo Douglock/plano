@@ -3,19 +3,22 @@
     <channel>
         <title>Plano</title>
         <item>
-            <title>0.9.5</title>
-            <pubDate>Mon, 28 Dec 2026 21:16:32 -0300</pubDate>
+            <title>0.9.6</title>
+            <pubDate>Wed, 30 Dec 2026 16:41:03 -0300</pubDate>
             <link>https://plano.theds.com.br</link>
-            <sparkle:version>41</sparkle:version>
-            <sparkle:shortVersionString>0.9.5</sparkle:shortVersionString>
+            <sparkle:version>43</sparkle:version>
+            <sparkle:shortVersionString>0.9.6</sparkle:shortVersionString>
             <sparkle:minimumSystemVersion>14.0</sparkle:minimumSystemVersion>
             <description sparkle:format="markdown"><![CDATA[
 ### Changed
-- **The strip uses the whole display.** Windows that don't reach the edges grow to fill it, and so does a window alone. Give one a width and it keeps it, while the others take the room left. When there is no room for all, each goes back to its own width and the strip scrolls.
-- The width key goes on from the width you see.
+- **Drop a window anywhere.** Dragging a window on the strip always shows where it will go: on the left or the right of another, above it or below it, on any display. Two windows let go side by side share the display when their widths don't fit on it together. When one window fills the display, drag it to a side or to the bottom to bring its neighbour in.
+
+### Fixed
+- The mark no longer disappears where the window would have landed past the edge of the display.
+- A window dragged to a smaller display stays there, even when macOS resizes it.
 
 ]]></description>
-            <enclosure url="https://github.com/Douglock/plano/releases/download/v0.9.5/Plano-0.9.5.zip" length="3128739" type="application/octet-stream" sparkle:edSignature="kmKLdxO3fyR3aXrYWA4VG2Tq61D2FfEXqPloOX4/em3mvcgvHiFNmnat0ZDZ3XMFVVK9BbVZuFkahyoE6m5JCw=="/>
+            <enclosure url="https://github.com/Douglock/plano/releases/download/v0.9.6/Plano-0.9.6.zip" length="3134226" type="application/octet-stream" sparkle:edSignature="GCH8pR7qQ/UDCLniygUX/nbtjTlM/eq5l+LILJFSvDD9f4ZlaymBbPpOJizLzqbyYR7cKDh/9YEnmM5IbfMtDQ=="/>
         </item>
     </channel>
 </rss>
